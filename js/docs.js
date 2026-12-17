@@ -93,8 +93,19 @@ const addHtml=async(P,html)=>{
   }
  }finally{h.remove()}
 };
-const dl=(blob,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4e3)};
+/* Android app (Capacitor): WebView cannot download blobs, so files go through the native share sheet */
+const native=()=>!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+const b64=blob=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.readAsDataURL(blob)});
+const nativeShare=async(blob,name)=>{
+ const FS=Capacitor.registerPlugin('Filesystem'),SH=Capacitor.registerPlugin('Share');
+ const r=await FS.writeFile({path:name,data:await b64(blob),directory:'CACHE'});
+ await SH.share({title:name,files:[r.uri]});
+};
+const dl=(blob,name)=>{
+ if(native()){nativeShare(blob,name).catch(e=>{if(!/cancel/i.test(String(e&&e.message||e)))toast('Could not open share sheet',1)});return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4e3)};
 const shareFile=async(blob,name,type,share)=>{
+ if(native()){try{await nativeShare(blob,name);toast('Done')}catch(e){if(!/cancel/i.test(String(e&&e.message||e)))toast('Sharing failed',1)}return}
  if(!share){dl(blob,name);toast('Downloaded');return}
  const file=new File([blob],name,{type});
  if(navigator.canShare&&navigator.canShare({files:[file]})){
