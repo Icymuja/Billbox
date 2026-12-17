@@ -4,7 +4,7 @@
    Load order: core, docs, views, orders, reports, app
    Upgrade path: bump VER, add MIG[oldVer]=db=>{...}; bump the cache name in sw.js.
    ===================================================================== */
-const KEY='invapp_db',VER=3,APPV='3.1';
+const KEY='invapp_db',VER=4,APPV='3.2';
 const $=(s,r=document)=>r.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -39,6 +39,8 @@ const TPL=[['1','Classic'],['2','Modern'],['3','Minimal'],['4','Bordered'],['5',
 const MODES=['Cash','UPI','Bank transfer','Cheque','Card'].map(x=>[x,x]);
 const GR=[0,5,12,18,28].map(x=>[x,x]);
 const PRI={N:'Normal',U:'Urgent',E:'Express'};
+/* workflow stages (separate from document status Open/Delivered/Invoiced/Void) */
+const STAGES={OD:['Received','Cutting','In Stitching','Trial Ready','Completed','Delivered'],UO:['Measuring','Cutting','In Stitching','Quality Check','Ready','Delivered']};
 
 /* ---------- Default garment catalogue (editable in the app) ---------- */
 const tbl=(labels,rows)=>Object.fromEntries(Object.entries(rows).map(([s,v])=>[s,Object.fromEntries(labels.map((l,i)=>[l,String(v[i])]))]));
@@ -53,7 +55,7 @@ const seedGarments=()=>{
 const MF='Length, Chest, Waist, Hip, Shoulder, Sleeve, Neck, Thigh, Bottom'; /* fallback fields for custom garments */
 
 /* ---------- Data store ---------- */
-const DEF=()=>({v:VER,biz:{gstLabel:'GSTIN',defTpl:'1',accent:'#4f46e5',mfields:MF},seq:{},clients:[],products:[],terms:[],garments:seedGarments(),fabrics:[],docs:[]});
+const DEF=()=>({v:VER,biz:{gstLabel:'GSTIN',defTpl:'1',accent:'#4f46e5',mfields:MF},seq:{},clients:[],products:[],terms:[],garments:seedGarments(),fabrics:[],tailors:[],docs:[]});
 const MIG={}; /* MIG[n]=fn(db): upgrade schema n -> n+1 */
 MIG[1]=d=>{
  const b=d.biz=d.biz||{};
@@ -66,10 +68,14 @@ MIG[2]=d=>{ /* v3: garment catalogue, fabric stock, order priority */
  d.fabrics=d.fabrics||[];
  (d.docs||[]).forEach(x=>{if(x.type==='OD'||x.type==='UO'){x.pri=x.pri||'N';x.fu=x.fu||{}}});
 };
+MIG[3]=d=>{ /* v4: tailors, workflow stage, per-piece progress, advance + trial date */
+ d.tailors=d.tailors||[];
+ (d.docs||[]).forEach(x=>{if(x.type==='OD'||x.type==='UO'){x.stage=x.stage||(x.status==='Delivered'?'Delivered':STAGES[x.type][0]);x.trial=x.trial||'';x.adv=+x.adv||0;(x.mlines||[]).forEach(l=>{l.tl=l.tl||'';l.cut=l.cut||0;l.sti=l.sti||0})}});
+};
 const norm=d=>{
  d=Object.assign(DEF(),d);
  while(d.v<VER){if(MIG[d.v])MIG[d.v](d);d.v++}
- d.biz=Object.assign({gstLabel:'GSTIN',defTpl:'1',accent:'#4f46e5',mfields:MF},d.biz);
+ d.biz=Object.assign({gstLabel:'GSTIN',defTpl:'1',accent:'#4f46e5',mfields:MF},d.biz);d.tailors=d.tailors||[];
  TKEYS.forEach(t=>{if(!d.seq[t])d.seq[t]={prefix:TYPES[t].pre,next:1,pad:4}});
  return d;
 };

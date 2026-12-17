@@ -179,3 +179,7 @@ input:disabled{background:#f3f4f6}
 .doc.reg .rg td:first-child,.doc.reg .rg th:first-child{width:auto}
 .doc.reg .rg tr.tr td{border-top:2px solid #111;background:#f1f3f7}
 .doc .vdr td{text-decoration:line-through;color:#9ca3af}
+.pc{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #f1f2f4;margin-top:6px}
+.pc .pn{flex:1 1 100%}.pc select{flex:1;min-width:120px}
+.tg{display:flex;flex-direction:row;align-items:center;gap:4px;font-size:13px;color:#111}.tg input{width:auto}
+.ws .row{margin-bottom:4px}

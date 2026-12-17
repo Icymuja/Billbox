@@ -24,15 +24,57 @@ document.addEventListener('input',e=>{
   if(k==='fl'||k==='q')lineAuto();
   return;
  }
- if(ds.mk!==undefined&&LM){LM.L.m[ds.mk]=t.value;return}
+ if(ds.mk!==undefined&&LM){mkInput(t);return}
  if(ds.cf!==undefined&&ed){ed.cu=ed.cu||{};ed.cu[ds.cf]=t.value;return}
  const f=ds.f;if(!f||!ed)return;
  const v=t.value;
- ed[f]=t.type==='checkbox'?t.checked:(f==='ship'||f==='ro'||f==='amt')?(+v||0):v;
+ ed[f]=t.type==='checkbox'?t.checked:(f==='ship'||f==='ro'||f==='amt'||f==='adv')?(+v||0):v;
  if(f==='tax'||f==='ship'||f==='ro')drawItems();
 });
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.f&&t.type==='checkbox'&&ed)ed[t.dataset.f]=t.checked});
 window.addEventListener('resize',fit);
+
+/* ---------- Measurement typing: ##.## with auto-advance (inches: 2 digits, cm: 3) ----------
+   2 whole digits -> pause 550ms (type "." for decimals) -> next field; ".##" -> next at once;
+   a 3rd digit spills into the next field; Enter / Tab / arrows move; last field -> Save button. */
+let mkT=null;
+const mkAll=()=>[...document.querySelectorAll('#modal input[data-mk]')];
+const mkGo=(el,dir)=>{
+ clearTimeout(mkT);
+ const a=mkAll(),n=a[a.indexOf(el)+dir];
+ if(n){n.focus();n.select()}else if(dir>0){const b=$('#l_save');if(b){b.focus();b.scrollIntoView({block:'center'})}}
+};
+const mkClean=(s,mx)=>{
+ s=s.replace(/[^\d.]/g,'');
+ const p=s.split('.');if(p.length>2)s=p[0]+'.'+p.slice(1).join('');
+ const i=s.indexOf('.');
+ return i<0?s.slice(0,mx):s.slice(0,i).slice(0,mx)+'.'+s.slice(i+1).slice(0,2);
+};
+const mkInput=t=>{
+ clearTimeout(mkT);
+ const mx=t.dataset.u==='cm'?3:2,raw=t.value;
+ if(new RegExp('^\\d{'+(mx+1)+'}$').test(raw)){          /* extra digit goes to the next field */
+  const sp=raw.slice(mx);t.value=raw.slice(0,mx);LM.L.m[t.dataset.mk]=t.value;
+  const a=mkAll(),n=a[a.indexOf(t)+1];
+  if(n){n.focus();n.value=sp;LM.L.m[n.dataset.mk]=sp;try{n.setSelectionRange(sp.length,sp.length)}catch(e){}}else mkGo(t,1);
+  return;
+ }
+ const v=t.value=mkClean(raw,mx);
+ LM.L.m[t.dataset.mk]=v;
+ if(new RegExp('^\\d{0,'+mx+'}\\.\\d{2}$').test(v))mkGo(t,1);
+ else if(new RegExp('^\\d{'+mx+'}$').test(v))mkT=setTimeout(()=>mkGo(t,1),550);
+ else if(new RegExp('^\\d{1,'+mx+'}\\.\\d$').test(v))mkT=setTimeout(()=>mkGo(t,1),850);
+};
+/* tapping a filled field selects it so the next digits replace it (select must be synchronous, or fast typing loses a digit) */
+document.addEventListener('focusin',e=>{if(e.target.dataset&&e.target.dataset.mk!==undefined){try{e.target.select()}catch(x){}}});
+document.addEventListener('mouseup',e=>{if(e.target.dataset&&e.target.dataset.mk!==undefined)e.preventDefault()});
+document.addEventListener('keydown',e=>{
+ const t=e.target;if(!t.dataset||t.dataset.mk===undefined)return;
+ const k=e.key,end=t.selectionStart===t.value.length,st=t.selectionStart===0;
+ if(k==='Enter'||k==='ArrowDown'||(k==='ArrowRight'&&end)){e.preventDefault();mkGo(t,1)}
+ else if(k==='ArrowUp'||(k==='ArrowLeft'&&st)){e.preventDefault();mkGo(t,-1)}
+ else clearTimeout(mkT);
+});
 
 /* bottom navigation; deeper pages highlight the tab they belong to */
 const NAV=[['dash','Home','\uD83C\uDFE0'],['clients','Customers','\uD83D\uDC65'],['products','Products','\uD83D\uDCE6'],['reports','Reports','\uD83D\uDCCA'],['settings','Settings','\u2699\uFE0F']];

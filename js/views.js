@@ -20,7 +20,7 @@ R.dash=()=>{
  const wk=new Date(Date.now()+7*864e5).toISOString().slice(0,10),oo=live.filter(d=>isOrd(d.type)&&d.status==='Open'),od7=oo.filter(d=>d.due&&d.due<=wk).length;
  const rec=db.docs.slice().sort((a,b)=>b.date.localeCompare(a.date)||(b.seq||0)-(a.seq||0)).slice(0,5);
  const cnt=t=>db.docs.filter(d=>d.type===t).length;
- const SC=[['settings','\uD83C\uDFE2','BUSINESS'],['clients','\uD83D\uDC64','CUSTOMER'],['products','\uD83D\uDCE6','PRODUCT'],['terms','\uD83D\uDCDC','TERMS'],['garments','\uD83D\uDC54','GARMENTS'],['fabrics','\uD83E\uDDF5','FABRICS'],['workshop','\u2702\uFE0F','WORKSHOP'],['reports','\uD83D\uDCCA','REPORTS']];
+ const SC=[['settings','\uD83C\uDFE2','BUSINESS'],['clients','\uD83D\uDC64','CUSTOMER'],['products','\uD83D\uDCE6','PRODUCT'],['terms','\uD83D\uDCDC','TERMS'],['garments','\uD83D\uDC54','GARMENTS'],['fabrics','\uD83E\uDDF5','FABRICS'],['workshop','\u2702\uFE0F','WORKSHOP'],['tailors','\uD83D\uDC77','TAILORS'],['reports','\uD83D\uDCCA','REPORTS']];
  app.innerHTML=`<h2>Welcome</h2><small style="margin:-8px 0 12px">${esc(db.biz.name||'Billbook')}</small>
  ${db.biz.name?'':'<div class="card note">Start by adding your <a href="#/settings">business details</a>.</div>'}
  <div class="stats"><div class="stat a"><small>GST sales this month</small><b>\u20B9${n2(sales('INV'))}</b></div><div class="stat"><small>Non-GST sales this month</small><b>\u20B9${n2(sales('NB'))}</b></div><div class="stat"><small>Outstanding</small><b>\u20B9${n2(out)}</b></div><div class="stat"><small>Received this month</small><b>\u20B9${n2(rcv)}</b></div><div class="stat"><small>Open orders</small><b>${oo.length}</b></div><div class="stat"><small>Orders due in 7 days</small><b>${od7}</b></div></div>
@@ -42,7 +42,7 @@ R.list=t=>{
 let ed=null;
 const blank=t=>{
  const T=TYPES[t],dt=db.biz.defTax||'CS';
- return{id:uid(),type:t,date:today(),due:'',clientId:'',cu:{},branch:'',rel:'',pri:'N',keep:true,mlines:[],fu:{},tax:T.tax?(t==='INV'&&dt==='N'?'CS':dt):'N',tpl:db.biz.defTpl||'1',ref:'',items:[],ship:0,ro:T.money&&t!=='RC'?1:0,notes:'',terms:T.items&&t!=='DN'?((db.terms.find(x=>x.def)||{}).text||''):'',status:isInv(t)?'Active':'Open',paid:0,amt:0,mode:'Cash',inv:'',invNo:'',note:'',applied:0,biz:snap()};
+ return{id:uid(),type:t,date:today(),due:'',clientId:'',cu:{},branch:'',rel:'',pri:'N',stage:isOrd(t)?STAGES[t][0]:'',trial:'',adv:0,keep:true,mlines:[],fu:{},tax:T.tax?(t==='INV'&&dt==='N'?'CS':dt):'N',tpl:db.biz.defTpl||'1',ref:'',items:[],ship:0,ro:T.money&&t!=='RC'?1:0,notes:'',terms:T.items&&t!=='DN'?((db.terms.find(x=>x.def)||{}).text||''):'',status:isInv(t)?'Active':'Open',paid:0,amt:0,mode:'Cash',inv:'',invNo:'',note:'',applied:0,biz:snap()};
 };
 R.new=t=>{if(!TYPES[t])return go('#/dash');ed=blank(t);editor()};
 R.edit=id=>{const d=find(id);if(!d||d.status==='Void')return go('#/dash');ed=clone(d);editor()};
@@ -172,6 +172,7 @@ R.view=id=>{
  </div>
  ${links?`<small style="margin-bottom:8px">${esc(links)}</small>`:''}
  ${od?`<div class="bar"><small style="display:inline">Workshop slip</small><button class="b" data-act="toggleSlip">${vs?'View order':'Preview slip'}</button><button class="b pri" data-act="slipShare" data-id="${id}">Share slip PDF</button><button class="b" data-act="slipSave" data-id="${id}">Download slip</button></div>`:''}
+ ${od&&v?`<div class="bar"><small style="display:inline">Stage</small><select data-chg="setStage" data-id="${id}">${sel(d.stage,STAGES[t].map(x=>[x,x]))}</select>${d.trial?`<small style="display:inline">Trial ${fd(d.trial)}</small>`:''}</div>`:''}
  <div class="bar"><small style="display:inline">Design</small><select data-chg="setTpl">${sel(d.tpl||'1',TPL)}</select></div>
  <div class="paper">${vs&&od?slipHtml(d):docHtml(d)}</div>`;
  fit();
@@ -206,7 +207,8 @@ A.convert=id=>{
  const q=find(id),t=q.tax==='N'?'NB':'INV';
  if(!confirm(`Create ${t==='NB'?'a non-GST bill':'an invoice'} from ${q.no}?`))return;
  const n=Object.assign(clone(q),{id:uid(),type:t,date:today(),due:'',status:'Active',paid:0,from:q.no,biz:snap()});
- ['inv','mlines','dn','ord','fu','pri','rel'].forEach(k=>delete n[k]);
+ ['inv','mlines','dn','ord','fu','pri','rel','stage','trial','adv'].forEach(k=>delete n[k]);
+ if(isOrd(q.type))n.paid=Math.min(+q.adv||0,calc(n).g);
  if(t==='NB')n.tax='N';
  assignNo(n);db.docs.push(n);
  q.status=q.type==='QT'?'Accepted':isOrd(q.type)?'Invoiced':'Converted';q.inv=n.no;

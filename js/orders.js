@@ -55,7 +55,7 @@ const ordEditor=()=>{
   <label>Order date<input type="date" data-f="date" value="${esc(ed.date)}"></label>
   ${b?`<div class="w2">${b}</div>`:''}`;
  app.innerHTML=`<h2>${isNew?'New':'Edit'} ${T.n}</h2>
- <div class="card"><div class="row"><h3>1 \u00B7 ${corp?'Client':'Customer'}</h3><small style="display:inline">${isNew?esc(fmtNo(t))+' (auto)':esc(ed.no)}</small></div><div class="g">${cust}${pri}</div></div>
+ <div class="card"><div class="row"><h3>1 \u00B7 ${corp?'Client':'Customer'}</h3><small style="display:inline">${isNew?esc(fmtNo(t))+' (auto)':esc(ed.no)}</small></div><div class="g">${cust}${pri}<label>Trial date (optional)<input type="date" data-f="trial" value="${esc(ed.trial)}"></label><label>Advance received (\u20B9)<input type="number" inputmode="decimal" data-f="adv" value="${ed.adv||''}"></label></div></div>
  <div class="card"><div class="row"><h3>2 \u00B7 ${corp?'People & garments':'Garments & measurements'}</h3><button class="b sm pri" data-act="lineNew">${corp?'+ Add person':'+ Add garment'}</button></div><div id="its"></div><div id="tot" class="tot"></div></div>
  <div class="card"><div class="g"><label>Tax<select data-f="tax">${sel(ed.tax,[['CS','GST: CGST + SGST'],['I','GST: IGST'],['N','No GST (makes a non-GST bill)']])}</select></label><label>Design<select data-f="tpl">${sel(ed.tpl,TPL)}</select></label></div></div>
  ${notesCard()}
@@ -65,11 +65,11 @@ const ordEditor=()=>{
 };
 A.setPri=k=>{ed.pri=k;document.querySelectorAll('[data-act=setPri]').forEach(b=>b.classList.toggle('on',b.dataset.id===k))};
 A.relPick=v=>{ed.rel=v;$('[data-f=rel]').value=v};
-const lineCards=()=>(ed.mlines||[]).map((l,i)=>{const corp=ed.type==='UO',fi=fabInfo(l);return `<div class="it"><div class="ib" data-act="lineEdit" data-id="${i}"><b>${i+1}. ${esc(corp?(l.n||'(no name)'):l.i)}</b><small>${corp?esc(l.i)+(fi?' \u00B7 ':''):''}${fi}${fi?' \u00B7 ':''}\u00D7${l.q}${l.sz?' \u00B7 '+esc(l.sz):''}</small><small>${esc(Object.entries(l.m||{}).filter(x=>x[1]).map(x=>x[0]+' '+x[1]).join(' \u00B7 '))}</small></div><div class="r"><b>\u20B9${n2(l.q*l.r)}</b><button class="b sm del" data-act="lineDel" data-id="${i}">\u2715</button></div></div>`}).join('');
+const lineCards=()=>(ed.mlines||[]).map((l,i)=>{const corp=ed.type==='UO',fi=fabInfo(l);return `<div class="it"><div class="ib" data-act="lineEdit" data-id="${i}"><b>${i+1}. ${esc(corp?(l.n||'(no name)'):l.i)}</b><small>${corp?esc(l.i)+(fi?' \u00B7 ':''):''}${fi}${fi?' \u00B7 ':''}\u00D7${l.q}${l.sz?' \u00B7 '+esc(l.sz):''}${l.tl?' \u00B7 \uD83D\uDC77 '+esc(tlName(l.tl)):''}</small><small>${esc(Object.entries(l.m||{}).filter(x=>x[1]).map(x=>x[0]+' '+x[1]).join(' \u00B7 '))}</small></div><div class="r"><b>\u20B9${n2(l.q*l.r)}</b><button class="b sm del" data-act="lineDel" data-id="${i}">\u2715</button></div></div>`}).join('');
 
 /* ---------- Garment / person line editor (modal) ---------- */
 let LM=null; /* {i: index or -1, L: draft line, custom: free-text garment} */
-const newLine=pre=>Object.assign({n:'',gid:'',i:'',u:'in',q:1,fm:'N',fid:'',fl:0,fd:'',f:'',r:0,g:18,m:{},t:'',sz:'',ra:1},pre||{});
+const newLine=pre=>Object.assign({n:'',gid:'',i:'',u:'in',q:1,fm:'N',fid:'',fl:0,fd:'',f:'',r:0,g:18,m:{},t:'',sz:'',ra:1,tl:'',eid:'',dept:'',des:'',cut:0,sti:0},pre||{});
 const lineModal=(i,pre,custom)=>{
  const L=i>=0?clone(ed.mlines[i]):newLine(pre);
  if(i>=0){if(!L.fm){L.fm='N';L.fd=L.fd||L.f||''}L.ra=0;L.m=L.m||{}}
@@ -88,7 +88,7 @@ const lineDraw=()=>{
  const L=LM.L,corp=ed.type==='UO',g=gOf(L),flds=g?g.fields:mf().map(l=>({l,req:0})),gst=ed.tax!=='N';
  const fab=db.fabrics.find(f=>f.id===L.fid),need=(+L.fl||0)*(+L.q||0);
  modal(`<h3>${LM.i>=0?'Edit':'Add'} ${corp?'person / garment':'garment'}</h3>
- ${corp?`<label style="margin-top:10px">Name *<input data-lm="n" value="${esc(L.n)}" autocomplete="off" placeholder="Person name"></label>`:''}
+ ${corp?`<label style="margin-top:10px">Name *<input data-lm="n" value="${esc(L.n)}" autocomplete="off" placeholder="Person name"></label><div class="g mg3" style="margin-top:8px"><label>Emp ID<input data-lm="eid" value="${esc(L.eid)}"></label><label>Department<input data-lm="dept" value="${esc(L.dept)}"></label><label>Designation<input data-lm="des" value="${esc(L.des)}"></label></div>`:''}
  <div class="row" style="margin-top:12px"><h3>Garment</h3><div class="qty"><span class="mut">Qty</span><button class="b sm" data-act="qtyDec">\u2212</button><input id="l_q" data-lm="q" type="number" inputmode="decimal" value="${L.q}"><button class="b sm" data-act="qtyInc">+</button></div></div>
  <div class="chips">${db.garments.map(x=>`<button class="chip${x.id===L.gid?' on':''}" data-act="lineGarment" data-id="${x.id}">${esc(x.name)}</button>`).join('')}<button class="chip${LM.custom&&!g?' on':''}" data-act="lineGarment" data-id="">+ Other</button></div>
  ${!g&&LM.custom?`<label>Garment name *<input data-lm="i" value="${esc(L.i)}" placeholder="e.g. Safari suit"></label>`:''}
@@ -99,11 +99,12 @@ const lineDraw=()=>{
   :`<label>Fabric description / colour (optional)<input data-lm="fd" value="${esc(L.fd)}" placeholder="e.g. Navy blue linen"></label>`}
  <h3 style="margin:12px 0 6px">Measurements${L.sz?` <span class="badge Paid">${esc(L.sz)}</span>`:''} <span class="mut" style="text-transform:none">(${g?g.unit:'in'})</span></h3>
  ${g&&Object.keys(g.sizes||{}).length?`<div class="chips"><small style="align-self:center">Presets</small>${Object.keys(g.sizes).map(s=>`<button class="chip${L.sz===s?' on':''}" data-act="linePreset" data-id="${esc(s)}">${esc(s)}</button>`).join('')}</div>`:''}
- <div class="g mg3">${flds.map(f=>`<label>${esc(f.l)}${f.req?' *':''}<input data-mk="${esc(f.l)}" value="${esc((L.m||{})[f.l])}" autocomplete="off"></label>`).join('')}</div>
+ <div class="g mg3">${flds.map(f=>`<label>${esc(f.l)}${f.req?' *':''}<input data-mk="${esc(f.l)}" data-u="${g?g.unit:(L.u||'in')}" inputmode="decimal" enterkeyhint="next" placeholder="##.##" value="${esc((L.m||{})[f.l])}" autocomplete="off"></label>`).join('')}</div>
  <label style="margin-top:10px">Special notes / styling (optional)<input data-lm="t" value="${esc(L.t)}" placeholder="Double cuff, pencil bottom\u2026"></label>
+ ${db.tailors.length?`<label style="margin-top:10px">Assign to tailor<select data-lm="tl"><option value="">\u2014 Unassigned \u2014</option>${db.tailors.map(x=>`<option value="${x.id}"${x.id===L.tl?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}
  <div class="g" style="margin-top:10px"><label>Price per piece (\u20B9)<input id="l_r" data-lm="r" type="number" inputmode="decimal" value="${L.r||''}"></label>${gst?`<label>GST %<select data-lm="g">${sel(L.g,GR)}</select></label>`:''}</div>
  <small>Price = stitching rate${g?' (\u20B9'+n2(g.rate)+')':''} + shop fabric cost. You can overwrite it.</small>
- <div class="bar" style="margin-top:12px"><button class="b pri" data-act="lineSave">Save</button>${LM.i<0?`<button class="b" data-act="lineNext">${corp?'Save &amp; add next':'Save &amp; add other garment'}</button>`:''}<button class="b" data-act="close">Cancel</button></div>`);
+ <div class="bar" style="margin-top:12px"><button id="l_save" class="b pri" data-act="lineSave">Save</button>${LM.i<0?`<button class="b" data-act="lineNext">${corp?'Save &amp; add next':'Save &amp; add other garment'}</button>`:''}<button class="b" data-act="close">Cancel</button></div>`);
 };
 const lineCommit=()=>{
  const L=LM.L,g=gOf(L),corp=ed.type==='UO';
@@ -114,7 +115,7 @@ const lineCommit=()=>{
  if(L.fm==='S'&&(!L.fid||!(L.fl>0))){toast('Choose the shop fabric and its length in metres',1);return null}
  if(g){const miss=g.fields.find(f=>f.req&&!String((L.m||{})[f.l]||'').trim());if(miss){toast('Enter '+miss.l,1);return null}}
  L.m=Object.fromEntries(Object.entries(L.m||{}).map(([k,v])=>[k,String(v).trim()]).filter(x=>x[1]));
- L.t=String(L.t||'').trim();L.fd=String(L.fd||'').trim();L.u=g?g.unit:(L.u||'in');L.f=fabLabel(L);
+ L.t=String(L.t||'').trim();['eid','dept','des'].forEach(k=>L[k]=String(L[k]||'').trim());L.fd=String(L.fd||'').trim();L.u=g?g.unit:(L.u||'in');L.f=fabLabel(L);
  delete L.ra;
  if(LM.i>=0)ed.mlines[LM.i]=L;else ed.mlines.push(L);
  return L;
@@ -178,7 +179,7 @@ const garModal=id=>{
  const g=db.garments.find(x=>x.id===id)||{cat:'Top',rate:0,unit:'in',fields:[],sizes:{}};
  modal(`<h3>${id?'Edit':'New'} garment type</h3><div class="g" style="margin-top:10px">
  <label class="w2">Garment name *<input id="g_name" value="${esc(g.name)}" placeholder="e.g. Shirt, Safari suit"></label>
- <label>Category<select id="g_cat">${sel(g.cat,['Top','Bottom','Outerwear','Other'].map(x=>[x,x]))}</select></label>
+ <label>Category<select id="g_cat">${sel(g.cat,['Top','Bottom','Outerwear','Traditional','Specialty','Other'].map(x=>[x,x]))}</select></label>
  <label>Stitching rate (\u20B9 / pc)<input id="g_rate" type="number" inputmode="decimal" value="${g.rate||''}"></label>
  <label>Unit<select id="g_unit">${sel(g.unit,[['in','Inches'],['cm','Centimetres']])}</select></label>
  <label class="w2">Measurement fields (one per line, add * for mandatory)<textarea id="g_fields" rows="6">${esc(fieldsText(g))}</textarea></label>
@@ -224,12 +225,139 @@ A.fabSave=id=>{
 };
 A.fabDel=id=>{if(confirm('Delete this fabric? Existing orders keep their fabric name.')){db.fabrics=db.fabrics.filter(f=>f.id!==id);if(save()){closeM();render()}}};
 
-/* ---------- Workshop: open orders, most urgent first, slips for the tailors ---------- */
-const openOrders=()=>db.docs.filter(d=>isOrd(d.type)&&d.status==='Open').sort((a,b)=>'EUN'.indexOf(a.pri||'N')-'EUN'.indexOf(b.pri||'N')||(a.due||'9').localeCompare(b.due||'9')||a.no.localeCompare(b.no));
-R.workshop=()=>{
- const o=openOrders(),td=today();
- app.innerHTML=`<h2>Workshop</h2><p class="mut">Open orders, most urgent first. Send the measurement slips to your tailors.</p>
- ${o.length?`<div class="bar"><button class="b pri" data-act="slipsAll" data-id="1">Share all ${o.length} slips (one PDF)</button><button class="b" data-act="slipsAll" data-id="0">Download all</button></div>`:''}
- ${o.map(d=>`<div class="li"><div data-act="view" data-id="${d.id}" style="flex:1"><b>${esc(d.no)}</b>${d.pri&&d.pri!=='N'?` <span class="badge pri${d.pri}">${PRI[d.pri]}</span>`:''}<div>${esc(d.cu.company||d.cu.name)}${d.branch?' \u00B7 '+esc(d.branch):''}</div><small style="${d.due&&d.due<td?'color:#b91c1c':''}">${pcs(d)} pcs${d.due?' \u00B7 due '+fd(d.due)+(d.due<td?' (overdue)':''):''}</small></div><div class="r"><button class="b sm pri" data-act="slipShare" data-id="${d.id}">Share slip</button><br><button class="b sm" style="margin-top:4px" data-act="slipSave" data-id="${d.id}">Download</button></div></div>`).join('')||'<p class="mut">No open orders</p>'}`;
+/* ---------- Tailors ---------- */
+const tlName=id=>{const t=db.tailors.find(x=>x.id===id);return t?t.name:''};
+const pending=id=>db.docs.filter(d=>isOrd(d.type)&&d.status==='Open').reduce((n,d)=>n+(d.mlines||[]).filter(l=>l.tl===id&&!l.sti).reduce((s,l)=>s+(+l.q||0),0),0);
+R.tailors=()=>{
+ app.innerHTML=`<div class="row"><h2>Tailors</h2><button class="b pri" data-act="tlAdd">+ Add</button></div><p class="mut">Assign garments to tailors in an order line or in Workshop, then send each tailor only their own slip.</p>`+
+ (db.tailors.map(t=>`<div class="li" data-act="tlEdit" data-id="${t.id}"><div><b>${esc(t.name)}</b><small>${esc(t.phone||'')}</small></div><div class="r"><b>${pending(t.id)}</b><small>pcs pending</small></div></div>`).join('')||'<p class="mut">No tailors yet</p>');
 };
-A.slipsAll=v=>{const o=openOrders();if(!o.length)return toast('No open orders',1);return bundlePdf(o,slipHtml,'Workshop-Slips-'+today()+'.pdf',v==='1')};
+const tlModal=id=>{
+ const t=db.tailors.find(x=>x.id===id)||{};
+ modal(`<h3>${id?'Edit':'New'} tailor</h3><div class="g" style="margin-top:10px"><label class="w2">Name *<input id="t_n" value="${esc(t.name)}"></label><label class="w2">Phone<input id="t_p" type="tel" value="${esc(t.phone)}"></label></div>
+ <div class="bar" style="margin-top:12px"><button class="b pri" data-act="tlSave" data-id="${id||''}">Save</button><button class="b" data-act="close">Cancel</button>${id?`<button class="b del" data-act="tlDel" data-id="${id}">Delete</button>`:''}</div>`);
+};
+A.tlAdd=()=>tlModal('');
+A.tlEdit=id=>tlModal(id);
+A.tlSave=id=>{
+ const t={id:id||uid(),name:gv('t_n'),phone:gv('t_p')};
+ if(!t.name)return toast('Name required',1);
+ if(id)db.tailors[db.tailors.findIndex(x=>x.id===id)]=t;else db.tailors.push(t);
+ if(save()){closeM();render()}
+};
+A.tlDel=id=>{
+ if(!confirm('Delete this tailor? Their pieces become unassigned.'))return;
+ db.tailors=db.tailors.filter(t=>t.id!==id);
+ db.docs.forEach(d=>(d.mlines||[]).forEach(l=>{if(l.tl===id)l.tl=''}));
+ if(save()){closeM();render()}
+};
+
+/* ---------- Workflow ---------- */
+/* stage only moves forward on its own: first cut -> Cutting, first stitched -> In Stitching, all stitched -> Completed/Ready */
+const autoStage=d=>{
+ const S=STAGES[d.type],ls=d.mlines||[],up=s=>{if(S.indexOf(d.stage)<S.indexOf(s))d.stage=s};
+ if(!ls.length)return;
+ if(ls.every(l=>l.sti))up(d.type==='UO'?'Ready':'Completed');
+ else if(ls.some(l=>l.sti))up('In Stitching');
+ else if(ls.some(l=>l.cut))up('Cutting');
+};
+A.setStage=(v,el)=>{
+ const d=find(el.dataset.id);if(!d)return;
+ d.stage=v;
+ if(v==='Delivered'&&d.status==='Open')d.status='Delivered';
+ else if(v!=='Delivered'&&d.status==='Delivered'&&!(d.dn||[]).length)d.status='Open';
+ if(save()){if($('#ws_list'))wsDraw();else render()}
+};
+
+/* ---------- Workshop board: filter, select, assign, track, export ---------- */
+const WS={q:'',basis:'date',from:'',to:'',g:'ALL',tl:'ALL',st:'ALL',show:'open',sel:{}};
+const wsMatch=()=>{
+ const q=WS.q.trim().toLowerCase();
+ return db.docs.filter(d=>isOrd(d.type)&&d.status!=='Void'&&(WS.show==='all'||d.status==='Open')).filter(d=>{
+  if(WS.st!=='ALL'&&d.stage!==WS.st)return false;
+  const dt=WS.basis==='due'?d.due:d.date;
+  if((WS.from||WS.to)&&!dt)return false;
+  if(WS.from&&dt<WS.from)return false;
+  if(WS.to&&dt>WS.to)return false;
+  if(q&&!(d.no+' '+(d.cu.company||'')+' '+(d.cu.name||'')+' '+(d.cu.phone||'')+' '+(d.branch||'')).toLowerCase().includes(q))return false;
+  return true;
+ }).map(d=>({d,ix:(d.mlines||[]).map((l,i)=>i).filter(i=>{const l=d.mlines[i];return(WS.g==='ALL'||l.i===WS.g)&&(WS.tl==='ALL'||(WS.tl==='NONE'?!l.tl:l.tl===WS.tl))})}))
+ .filter(x=>x.ix.length)
+ .sort((a,b)=>'EUN'.indexOf(a.d.pri||'N')-'EUN'.indexOf(b.d.pri||'N')||(a.d.due||'9').localeCompare(b.d.due||'9')||a.d.no.localeCompare(b.d.no));
+};
+const wsPick=()=>{const m=wsMatch(),s=m.filter(x=>WS.sel[x.d.id]);return s.length?s:m};
+const wsTag=()=>[WS.g!=='ALL'?WS.g:'',WS.tl==='NONE'?'Unassigned':WS.tl!=='ALL'?'Tailor: '+tlName(WS.tl):''].filter(Boolean).join(' \u00B7 ');
+/* a copy of the order holding only the chosen lines (original numbering kept) */
+const slipSub=(d,ix,tag)=>{const c=clone(d);c.mlines=ix.map(i=>Object.assign({},d.mlines[i],{_n:i+1}));c.items=aggr(c.mlines);c._tag=tag||'';return c};
+const wsGarments=()=>[...new Set([...db.garments.map(g=>g.name),...db.docs.filter(d=>isOrd(d.type)).flatMap(d=>(d.mlines||[]).map(l=>l.i))])].filter(Boolean).sort();
+const wsDraw=()=>{
+ const m=wsMatch(),pc=m.reduce((s,x)=>s+x.ix.reduce((n,i)=>n+(+x.d.mlines[i].q||0),0),0),ns=m.filter(x=>WS.sel[x.d.id]).length,td=today();
+ $('#ws_sum').textContent=`${m.length} order${m.length===1?"":"s"} \u00B7 ${pc} pcs`+(ns?` \u00B7 ${ns} selected`:'');
+ const tl='<option value="">Unassigned</option>';
+ $('#ws_list').innerHTML=m.map(({d,ix})=>`<div class="card ws"><div class="row"><label class="chk" style="margin:0"><input type="checkbox" data-chg="wsSel" data-id="${d.id}"${WS.sel[d.id]?' checked':''}><b>${esc(d.no)}</b></label>${d.pri&&d.pri!=='N'?`<span class="badge pri${d.pri}">${PRI[d.pri]}</span>`:''}<select data-chg="setStage" data-id="${d.id}" style="max-width:150px">${sel(d.stage,STAGES[d.type].map(x=>[x,x]))}</select></div>
+  <div data-act="view" data-id="${d.id}"><div>${esc(d.cu.company||d.cu.name)}${d.branch?' \u00B7 '+esc(d.branch):''}</div><small style="${d.due&&d.due<td&&d.status==='Open'?'color:#b91c1c':''}">${fd(d.date)}${d.due?' \u00B7 due '+fd(d.due):''}${d.trial?' \u00B7 trial '+fd(d.trial):''}</small></div>
+  ${ix.map(i=>{const l=d.mlines[i];return `<div class="pc"><div class="pn"><b>${esc(d.type==='UO'?(l.n||l.i):l.i)}</b><small>${d.type==='UO'?esc(l.i)+' \u00B7 ':''}${esc(l.f||'')} \u00D7${l.q}</small></div><select data-chg="pcTl" data-id="${d.id}|${i}">${tl}${db.tailors.map(t=>`<option value="${t.id}"${t.id===l.tl?' selected':''}>${esc(t.name)}</option>`).join('')}</select><label class="tg"><input type="checkbox" data-chg="pcSet" data-id="${d.id}|${i}|cut"${l.cut?' checked':''}>Cut</label><label class="tg"><input type="checkbox" data-chg="pcSet" data-id="${d.id}|${i}|sti"${l.sti?' checked':''}>Stitched</label></div>`}).join('')}</div>`).join('')||'<p class="mut">No orders match these filters</p>';
+};
+R.workshop=()=>{
+ const sts=[...new Set([...STAGES.OD,...STAGES.UO])];
+ app.innerHTML=`<h2>Workshop</h2>
+ <div class="card"><div class="g">
+  <label class="w2">Search order / customer / mobile<input id="ws_q" value="${esc(WS.q)}" autocomplete="off"></label>
+  <label>Date by<select data-chg="wsSet" data-k="basis">${sel(WS.basis,[['date','Order date'],['due','Delivery date']])}</select></label>
+  <label>Show<select data-chg="wsSet" data-k="show">${sel(WS.show,[['open','Open orders'],['all','All orders']])}</select></label>
+  <label>From<input type="date" data-chg="wsSet" data-k="from" value="${esc(WS.from)}"></label><label>To<input type="date" data-chg="wsSet" data-k="to" value="${esc(WS.to)}"></label>
+  <label>Garment<select data-chg="wsSet" data-k="g">${sel(WS.g,[['ALL','All garments'],...wsGarments().map(x=>[x,x])])}</select></label>
+  <label>Tailor<select data-chg="wsSet" data-k="tl">${sel(WS.tl,[['ALL','All tailors'],['NONE','Unassigned'],...db.tailors.map(t=>[t.id,t.name])])}</select></label>
+  <label class="w2">Stage<select data-chg="wsSet" data-k="st">${sel(WS.st,[['ALL','All stages'],...sts.map(x=>[x,x])])}</select></label>
+ </div><div class="bar" style="margin-top:8px"><button class="b" data-act="wsAll">Select all shown</button><button class="b" data-act="wsNone">Clear selection</button><button class="b" data-act="wsClear">Reset filters</button></div></div>
+ <div class="row"><small id="ws_sum" style="display:inline"></small></div>
+ <p class="mut">Exports use the ticked orders, or everything shown if none are ticked. Garment and tailor filters also trim the slips.</p>
+ <div class="bar"><small style="display:inline;align-self:center">Slips</small><button class="b pri" data-act="wsSlips" data-id="1">Share</button><button class="b" data-act="wsSlips" data-id="0">Download</button></div>
+ <div class="bar"><small style="display:inline;align-self:center">Tailor-wise</small><button class="b pri" data-act="wsTailor" data-id="1">Share</button><button class="b" data-act="wsTailor" data-id="0">Download</button></div>
+ <div class="bar"><small style="display:inline;align-self:center">Cutting sheet</small><button class="b pri" data-act="wsCut" data-id="1">Share</button><button class="b" data-act="wsCut" data-id="0">Download</button></div>
+ <div id="ws_list"></div>`;
+ $('#ws_q').oninput=e=>{WS.q=e.target.value;wsDraw()};
+ wsDraw();
+};
+A.wsSet=(v,el)=>{WS[el.dataset.k]=v;if(el.dataset.k==='from'&&WS.to&&WS.to<v)WS.to=v;wsDraw()};
+A.wsSel=(v,el)=>{WS.sel[el.dataset.id]=el.checked;wsDraw()};
+A.wsAll=()=>{wsMatch().forEach(x=>WS.sel[x.d.id]=true);wsDraw()};
+A.wsNone=()=>{WS.sel={};wsDraw()};
+A.wsClear=()=>{Object.assign(WS,{q:'',basis:'date',from:'',to:'',g:'ALL',tl:'ALL',st:'ALL',show:'open',sel:{}});R.workshop()};
+A.pcTl=(v,el)=>{const [id,i]=el.dataset.id.split('|'),d=find(id);if(!d)return;d.mlines[+i].tl=v;if(save())wsDraw()};
+A.pcSet=(v,el)=>{
+ const [id,i,k]=el.dataset.id.split('|'),d=find(id);if(!d)return;
+ const l=d.mlines[+i];l[k]=el.checked?1:0;
+ if(k==='sti'&&el.checked)l.cut=1;
+ autoStage(d);
+ if(save())wsDraw();
+};
+const wsNeed=()=>{const p=wsPick();if(!p.length)toast('No orders to export',1);return p.length?p:null};
+A.wsSlips=v=>{const p=wsNeed();if(p)return bundlePdf(p.map(x=>slipSub(x.d,x.ix,wsTag())),slipHtml,'Workshop-Slips-'+today()+'.pdf',v==='1')};
+A.wsTailor=v=>{
+ const p=wsNeed();if(!p)return;
+ const L=[];
+ p.forEach(({d,ix})=>{const by={};ix.forEach(i=>{const k=d.mlines[i].tl||'';(by[k]=by[k]||[]).push(i)});Object.entries(by).forEach(([k,a])=>L.push(slipSub(d,a,k?'Tailor: '+tlName(k):'Unassigned')))});
+ L.sort((a,b)=>a._tag.localeCompare(b._tag)||a.no.localeCompare(b.no));
+ return bundlePdf(L,slipHtml,'Tailor-Slips-'+today()+'.pdf',v==='1');
+};
+/* cutting sheet: every piece grouped by garment, with fabric needed, for the cutter */
+const cutHtml=rows=>{
+ const B=db.biz,G={};
+ rows.forEach(r=>{(G[r.l.i]=G[r.l.i]||[]).push(r)});
+ const hd=`<div class="hd pb">${logoHd(B)}<div class="bz"><div class="bn">${esc(B.name)}</div></div><div class="ttl" style="width:150px">CUTTING SHEET<br><small>${fd(today())}</small></div></div>`;
+ const body=Object.keys(G).sort().map(n=>{
+  const a=G[n],q=a.reduce((s,r)=>s+(+r.l.q||0),0),m=a.reduce((s,r)=>s+(r.l.fm==='S'?(+r.l.fl||0)*r.l.q:0),0);
+  const rs=a.map((r,i)=>{
+   const l=r.l,g=gOf(l),f0=g?g.fields.map(f=>f.l):mf(),mm=l.m||{},keys=[...f0.filter(f=>mm[f]),...Object.keys(mm).filter(f=>!f0.includes(f)&&mm[f])];
+   return `<tr class="pb"><td>${i+1}</td><td><b>${esc(r.d.no)}</b>${r.d.pri&&r.d.pri!=='N'?` <b class="vd">${PRI[r.d.pri]}</b>`:''}<br><small>${esc(l.n||r.d.cu.company||r.d.cu.name)}</small></td><td class="r">${l.q}</td><td>${fabInfo(l)}</td><td>${keys.map(k=>esc(k)+' <b>'+esc(mm[k])+'</b>').join(' \u00B7 ')}${l.t?`<br><i>\u270E ${esc(l.t)}</i>`:''}</td><td>${esc(tlName(l.tl))}</td></tr>`;
+  }).join('');
+  return `<h4 class="sh pb">${esc(n.toUpperCase())} \u2013 ${q} pcs${m?` \u00B7 fabric from shop ${+m.toFixed(2)} m`:''}</h4><table class="dtb"><thead><tr class="pb"><th>#</th><th>ORDER / NAME</th><th class="r">QTY</th><th>FABRIC</th><th>MEASUREMENTS</th><th>TAILOR</th></tr></thead><tbody>${rs}</tbody></table>`;
+ }).join('');
+ return `<div class="doc cut" style="--ac:${esc(B.accent||'#4f46e5')}">${hd}${body}<div class="nt pb">${rows.length} line${rows.length===1?'':'s'} \u00B7 ${rows.reduce((s,r)=>s+(+r.l.q||0),0)} pcs${wsTag()?' \u00B7 '+esc(wsTag()):''}<br>Master Cutter Sign: ____________________</div></div>`;
+};
+A.wsCut=v=>{
+ const p=wsNeed();if(!p)return;
+ const rows=[];p.forEach(({d,ix})=>ix.forEach(i=>rows.push({d,l:d.mlines[i]})));
+ return bundlePdf([rows],cutHtml,'Cutting-Sheet-'+today()+'.pdf',v==='1');
+};

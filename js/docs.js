@@ -14,7 +14,7 @@ const docHtml=d=>{
   <div class="bz"><div class="bn">${esc(k.name)}</div>${ln(br(k.addr))}${ln((k.phone?'\u260E '+esc(k.phone):'')+(k.phone&&k.email?' &nbsp; ':'')+(k.email?'\u2709 '+esc(k.email):''))}${k.state?ln(`<b>State Name</b> ${esc(k.state)}`):''}${k.gstin?ln(`<b>${esc(k.gstLabel||'GSTIN')}:</b> ${esc(k.gstin)}`):''}</div>
   <div class="ttl">${title}</div></div>`;
  const bt=`<div class="bt"><b>${T.party}</b>${ln(esc(cu.company||cu.name))}${cu.company&&cu.name?ln(esc(cu.name)):''}${d.rel?ln('<b>Relation:</b> '+esc(d.rel)):''}${ln(br(cu.addr))}${d.branch?ln('<b>Branch:</b> '+esc(d.branch)):''}${cu.phone?ln('\u260E '+esc(cu.phone)):''}${ln(esc(cu.email))}${cu.gstin?ln(`<b>GSTIN:</b> ${esc(cu.gstin)}`):''}${cu.state?ln(`<b>State Name:</b> ${esc(cu.state)}`):''}</div>`;
- const mi=`<div class="mi">${row(T.lbl+'#',esc(d.no))}${row(T.lbl+' Date:',fd(d.date))}${d.due?row(T.due+':',fd(d.due)):''}${d.ref?row('Ref:',esc(d.ref)):''}${isOrd(d.type)?(d.pri&&d.pri!=='N'?row('Priority:','<b class="vd">'+PRI[d.pri]+'</b>'):'')+row('Pieces:',pcs(d)):''}${d.from?row('From:',esc(d.from)):''}${d.status==='Void'?'<div class="vd">VOID</div>':''}</div>`;
+ const mi=`<div class="mi">${row(T.lbl+'#',esc(d.no))}${row(T.lbl+' Date:',fd(d.date))}${d.due?row(T.due+':',fd(d.due)):''}${d.ref?row('Ref:',esc(d.ref)):''}${isOrd(d.type)?(d.pri&&d.pri!=='N'?row('Priority:','<b class="vd">'+PRI[d.pri]+'</b>'):'')+row('Pieces:',pcs(d))+(d.trial?row('Trial date:',fd(d.trial)):''):''}${d.from?row('From:',esc(d.from)):''}${d.status==='Void'?'<div class="vd">VOID</div>':''}</div>`;
  let body='';
  if(d.type==='RC'){
   body=`<div class="rc"><p>Received with thanks from <b>${esc(cu.company||cu.name)}</b> the sum of <b>\u20B9${n2(d.amt)}</b></p><p><b>In words:</b> ${words(d.amt)}</p>
@@ -29,8 +29,8 @@ const docHtml=d=>{
    Object.keys(c.br).sort((a,b)=>a-b).forEach(r=>{const x=c.br[r];if(d.tax==='CS'){const h=(r/2).toFixed(2);tr.push([`CGST <small>(${h}%)</small>`,x/2],[`SGST <small>(${h}%)</small>`,x/2])}else tr.push([`IGST <small>(${(+r).toFixed(2)}%)</small>`,x])});
    if(c.ship)tr.push(['SHIPPING / OTHER',c.ship]);
    if(c.rof)tr.push(['ROUND OFF',c.rof]);
-   const paid=+d.paid||0;
-   body+=`<div class="sm pb"><div class="w"><b>AMOUNT IN WORDS:</b><br>${words(c.g)}</div><table class="tt">${tr.map(x=>`<tr><td>${x[0]}</td><td>\u20B9${n2(x[1])}</td></tr>`).join('')}<tr class="gt"><td>${gst||d.type==='NB'?'GRAND TOTAL':'TOTAL'}</td><td>\u20B9${n2(c.g)}</td></tr>${isInv(d.type)&&paid?`<tr><td>RECEIVED</td><td>\u20B9${n2(paid)}</td></tr><tr><td><b>BALANCE DUE</b></td><td><b>\u20B9${n2(Math.max(c.g-paid,0))}</b></td></tr>`:''}</table></div>`;
+   const paid=isOrd(d.type)?(+d.adv||0):(+d.paid||0);
+   body+=`<div class="sm pb"><div class="w"><b>AMOUNT IN WORDS:</b><br>${words(c.g)}</div><table class="tt">${tr.map(x=>`<tr><td>${x[0]}</td><td>\u20B9${n2(x[1])}</td></tr>`).join('')}<tr class="gt"><td>${gst||d.type==='NB'?'GRAND TOTAL':'TOTAL'}</td><td>\u20B9${n2(c.g)}</td></tr>${(isInv(d.type)||isOrd(d.type))&&paid?`<tr><td>${isOrd(d.type)?'ADVANCE':'RECEIVED'}</td><td>\u20B9${n2(paid)}</td></tr><tr><td><b>BALANCE DUE</b></td><td><b>\u20B9${n2(Math.max(c.g-paid,0))}</b></td></tr>`:''}</table></div>`;
   }
  }
  const left=T.pay&&payOf(k)?`<div><b>PAYMENT INSTRUCTIONS</b><br>${br(payOf(k))}</div>`:d.type==='DN'?'<div><b>RECEIVED BY</b><div class="rb"></div></div>':'<div></div>';
@@ -46,15 +46,16 @@ const slipHtml=d=>{
  const k=d.biz||{},cu=d.cu||{},B=db.biz,ls=d.mlines||[],corp=d.type==='UO';
  const fs=l=>{const g=gOf(l);return g?g.fields.map(f=>f.l):mf()};
  const hd=`<div class="hd pb">${logoHd(B)}<div class="bz"><div class="bn">${esc(k.name)}</div>${ln(k.phone?'\u260E '+esc(k.phone):'')}</div><div class="ttl">MEASUREMENT SLIP</div></div>`;
- const info=`<div class="mt pb"><div class="bt"><b>${corp?'CLIENT':'CUSTOMER'}</b>${ln(esc(cu.company||cu.name))}${cu.company&&cu.name?ln(esc(cu.name)):''}${d.rel?ln('<b>Relation:</b> '+esc(d.rel)):''}${d.branch?ln('<b>Branch:</b> '+esc(d.branch)):''}${cu.phone?ln('\u260E '+esc(cu.phone)):''}</div><div class="mi">${row('Order#',esc(d.no))}${row('Order date:',fd(d.date))}${d.due?row('Delivery date:',fd(d.due)):''}${d.pri&&d.pri!=='N'?row('Priority:','<b class="vd">'+PRI[d.pri].toUpperCase()+'</b>'):''}${row('Pieces:',pcs(d))}${d.ref?row('Ref:',esc(d.ref)):''}</div></div>`;
+ const info=`<div class="mt pb"><div class="bt"><b>${corp?'CLIENT':'CUSTOMER'}</b>${ln(esc(cu.company||cu.name))}${cu.company&&cu.name?ln(esc(cu.name)):''}${d.rel?ln('<b>Relation:</b> '+esc(d.rel)):''}${d.branch?ln('<b>Branch:</b> '+esc(d.branch)):''}${cu.phone?ln('\u260E '+esc(cu.phone)):''}</div><div class="mi">${row('Order#',esc(d.no))}${row('Order date:',fd(d.date))}${d.due?row('Delivery date:',fd(d.due)):''}${d.pri&&d.pri!=='N'?row('Priority:','<b class="vd">'+PRI[d.pri].toUpperCase()+'</b>'):''}${d.trial?row('Trial date:',fd(d.trial)):''}${d._tag?row('For:','<b>'+esc(d._tag)+'</b>'):''}${row('Pieces:',pcs(d))}${d.ref?row('Ref:',esc(d.ref)):''}</div></div>`;
  const sum=`<table class="dtb"><thead><tr><th>#</th><th>ITEM / FABRIC</th><th class="r">QTY</th></tr></thead><tbody>${(d.items||[]).map((r,i)=>`<tr class="pb"><td>${i+1}</td><td><b>${esc(r.n)}</b></td><td class="r">${r.q}</td></tr>`).join('')}</tbody></table>`;
  const ft={};ls.filter(l=>l.fm==='S'&&l.fid).forEach(l=>{ft[l.f]=(ft[l.f]||0)+(+l.fl||0)*l.q});
  const fab=Object.keys(ft).length?`<div class="nt pb"><b>FABRIC FROM SHOP</b><br>${Object.entries(ft).map(([n,m])=>esc(n)+' \u2013 <b>'+(+m.toFixed(2))+' m</b>').join('<br>')}</div>`:'';
  const blk=(l,i)=>{
   const m=l.m||{},f0=fs(l),keys=[...f0.filter(f=>m[f]),...Object.keys(m).filter(f=>!f0.includes(f)&&m[f])];
   const title=corp||l.n?(l.n||'\u2014'):l.i;
-  const sub=(corp||l.n?esc(l.i)+' \u00B7 ':'')+fabInfo(l)+(l.sz?' \u00B7 Size '+esc(l.sz):'');
-  return `<div class="ms"><div class="mh"><b>${i+1}. ${esc(title)}</b><span>\u00D7${l.q}</span></div><div class="mg">${sub}</div><div class="mc">${keys.map(f=>`<div><small>${esc(f)}</small><b>${esc(m[f])}${sfx(l,m[f])}</b></div>`).join('')||'<em>No measurements yet</em>'}</div>${l.t?`<div class="mn">\u270E ${esc(l.t)}</div>`:''}</div>`;
+  const n=l._n||i+1,code=corp?esc(d.no)+'-M'+String(n).padStart(2,'0')+' \u00B7 ':'',staff=[l.eid,l.dept,l.des].filter(Boolean).map(esc).join(' \u00B7 ');
+  const sub=code+(corp||l.n?esc(l.i)+' \u00B7 ':'')+fabInfo(l)+(l.sz?' \u00B7 Size '+esc(l.sz):'')+(l.tl?' \u00B7 Tailor: '+esc(tlName(l.tl)):'');
+  return `<div class="ms"><div class="mh"><b>${n}. ${esc(title)}</b><span>\u00D7${l.q}</span></div><div class="mg">${sub}</div>${staff?`<div class="mg">${staff}</div>`:''}<div class="mc">${keys.map(f=>`<div><small>${esc(f)}</small><b>${esc(m[f])}${sfx(l,m[f])}</b></div>`).join('')||'<em>No measurements yet</em>'}</div>${l.t?`<div class="mn">\u270E ${esc(l.t)}</div>`:''}</div>`;
  };
  let rows='';for(let i=0;i<ls.length;i+=2)rows+=`<div class="msr pb">${blk(ls[i],i)}${ls[i+1]?blk(ls[i+1],i+1):'<div></div>'}</div>`;
  const nt=d.notes?`<div class="nt pb"><b>NOTES</b><br>${br(d.notes)}</div>`:'';
@@ -113,7 +114,7 @@ const shareFile=async(blob,name,type,share)=>{
   catch(e){if(e&&e.name!=='AbortError'){dl(blob,name);toast('Sharing blocked - file downloaded instead')}else $('#toast').className=''}
  }else{dl(blob,name);toast('Sharing not supported here - file downloaded')}
 };
-const busy=on=>{document.querySelectorAll('[data-act$="Pdf"],[data-act^="slip"],[data-act^="rep"]').forEach(b=>b.disabled=on)};
+const busy=on=>{document.querySelectorAll('[data-act$="Pdf"],[data-act^="slip"],[data-act^="rep"],[data-act^="ws"]').forEach(b=>b.disabled=on)};
 const pdfName=(d,slip)=>((slip?'Measurement-Slip-':TYPES[d.type].n+'-')+d.no).replace(/[^A-Za-z0-9._-]+/g,'-')+'.pdf';
 /* one or many documents -> one PDF. mk(item) returns the HTML for an item */
 const bundlePdf=async(list,mk,name,share,land)=>{
