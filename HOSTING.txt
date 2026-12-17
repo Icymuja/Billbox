@@ -1,0 +1,33 @@
+BILLBOOK - SHARE THE APP TO OTHER PHONES
+=========================================
+Why it fails now: http://localhost:8082 exists only on the phone running Termux.
+Other phones cannot reach it, and Chrome only installs / works offline from https.
+Fix: put the files online once (free). Then every phone opens the https link and taps "Install app".
+
+!! DO NOT deploy into your existing Firebase site "mujahid-863e9" - that is TailorMaster and it would be overwritten.
+   Create a NEW site instead.
+
+OPTION 1 - Firebase (you already use it), new site
+  npm i -g firebase-tools
+  firebase login
+  cd billbook
+  firebase hosting:sites:create billbook-mujahid        (any free name)
+  firebase init hosting     -> choose your project, public dir ".", single-page app: No, do NOT overwrite index.html
+  firebase target:apply hosting bb billbook-mujahid     (or put "site":"billbook-mujahid" inside "hosting" in firebase.json)
+  firebase deploy --only hosting
+  Link: https://billbook-mujahid.web.app
+
+OPTION 2 - Netlify Drop (no command line)
+  Open app.netlify.com/drop on a phone/PC browser, drag the billbook folder. You get an https link.
+
+OPTION 3 - GitHub Pages
+  New repo -> upload the files -> Settings > Pages > deploy from main branch.
+
+AFTER HOSTING
+  Billbook > Settings > "Share this app": paste the link, tap Share link or Show QR.
+  On the other phone: open link in Chrome > menu > Install app.
+
+NOTE: data stays on each phone (separate). Move data with Settings > Backup.
+If two phones both issue bills, give each a different prefix (Settings > Numbering, e.g. INV-A- / INV-B-) so numbers never clash.
+
+UPDATING LATER: redeploy the files; phones pick up the new version on the next open (sw.js cache name changes per release).
