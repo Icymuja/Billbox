@@ -133,8 +133,9 @@ A.itemSave=i=>{
  }
  closeM();drawItems();
 };
-A.saveDoc=()=>{
+A.saveDoc=async()=>{
  const t=ed.type;
+ if(ed._sv)return;
  if(isOrd(t))ed.items=aggr(ed.mlines||[]);
  if(!db.biz.name){toast('Add business details first',1);return go('#/settings')}
  if(!ed.cu||!(ed.cu.name||ed.cu.company))return toast(t==='OD'?'Enter the customer name':'Select a '+TYPES[t].pn.toLowerCase(),1);
@@ -143,7 +144,11 @@ A.saveDoc=()=>{
  const old=find(ed.id),d=clone(ed);
  if(isOrd(t)&&!orderStock(d,old))return;
  if(old)unapply(old);
- if(!old)assignNo(d);
+ if(!old){
+  if(t==='INV'&&SY_off())return toast('GST bills need internet, so the bill number is correct',1);
+  assignNo(d);
+  if(d.draft){ed._sv=1;const okn=await SY.numberNow(d);ed._sv=0;if(!okn)return toast('GST bill needs internet - connect and try again',1)}
+ }
  d.applied=0;apply(d);
  if(isOrd(t)){saveWalkin(d);stockSwap(old,d)}
  if(old)db.docs[db.docs.findIndex(x=>x.id===d.id)]=d;else db.docs.push(d);
@@ -210,6 +215,7 @@ A.void=id=>{
 /* quotation / proforma / order -> invoice (GST) or non-GST bill (own series) */
 A.convert=id=>{
  const q=find(id),t=q.tax==='N'?'NB':'INV';
+ if(t==='INV'&&SY_off())return toast('GST bills need internet, so the bill number is correct',1);
  if(!confirm(`Create ${t==='NB'?'a non-GST bill':'an invoice'} from ${q.no}?`))return;
  const n=Object.assign(clone(q),{id:uid(),type:t,date:today(),due:'',status:'Active',paid:0,from:q.no,biz:snap()});
  ['inv','mlines','dn','ord','fu','pri','rel','stage','trial','adv'].forEach(k=>delete n[k]);
@@ -317,7 +323,7 @@ R.settings=()=>{
   <label>Default tax<select id="s_tax">${sel(b.defTax||'CS',[['CS','GST: CGST + SGST'],['N','No GST']])}</select></label>
   <label class="w2">Fallback measurement fields for custom garments (comma separated)<textarea id="s_mf" rows="2">${esc(b.mfields)}</textarea></label></div></div>
  <div class="card"><h3>Numbering</h3><p class="mut">Each document type has its own series: GST invoices and non-GST bills never share numbers. Numbers are assigned on first save, in order, with no gaps. Documents can be voided, never deleted.</p>
-  ${TKEYS.map(t=>`<div class="g" style="grid-template-columns:1.3fr 1fr .8fr;margin-bottom:8px"><label>${TYPES[t].n} prefix<input id="n_p_${t}" value="${esc(S[t].prefix)}"></label><label>Next no.<input id="n_n_${t}" type="number" value="${S[t].next}"></label><label>Digits<input id="n_d_${t}" type="number" min="1" max="8" value="${S[t].pad}"></label></div>`).join('')}</div>
+  ${TKEYS.map(t=>`<div class="g" style="grid-template-columns:1.3fr 1fr .8fr;margin-bottom:8px"><label>${TYPES[t].n} prefix<input id="n_p_${t}" value="${esc(S[t].prefix)}"></label><label>Next no.<input id="n_n_${t}" type="number" value="${S[t].next}"${syOn()?' disabled':''}></label><label>Digits<input id="n_d_${t}" type="number" min="1" max="8" value="${S[t].pad}"></label></div>`).join('')}</div>
  <button class="b pri" data-act="setSave">Save settings</button>
  ${window.cloudCard?cloudCard():''}
  <div class="card" style="margin-top:12px"><h3>Share this app</h3><p class="mut">Other phones can only open the app from an online (https) link. Host the app once (see HOSTING.txt), paste the link here, then share the link or QR code. Each phone keeps its own data.</p>
@@ -352,6 +358,7 @@ A.import=(v,el)=>{
   try{
    const d=JSON.parse(r.result);
    if(!Array.isArray(d.docs)||!Array.isArray(d.clients))throw 0;
+   if(syOn())return toast('Turn sync off before importing a backup',1);
    if(!confirm('Replace ALL current data with this backup?'))return;
    db=norm(d);
    if(save()){toast('Backup imported');render()}

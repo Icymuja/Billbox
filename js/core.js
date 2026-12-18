@@ -4,7 +4,7 @@
    Load order: core, docs, views, orders, reports, app
    Upgrade path: bump VER, add MIG[oldVer]=db=>{...}; bump the cache name in sw.js.
    ===================================================================== */
-const KEY='invapp_db',VER=4,APPV='3.4';
+const KEY='invapp_db',VER=4,APPV='3.5';
 const $=(s,r=document)=>r.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -80,14 +80,20 @@ const norm=d=>{
  return d;
 };
 let db;try{db=norm(JSON.parse(localStorage.getItem(KEY))||{})}catch(e){db=norm({})}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){toast('Storage full - export a backup',1);return false}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));if(typeof SY!=='undefined')SY.touch();return true}catch(e){toast('Storage full - export a backup',1);return false}};
+const syOn=()=>typeof SY!=='undefined'&&SY.on();
+const SY_off=()=>typeof SY!=='undefined'&&SY.needOnline();
 const find=id=>db.docs.find(d=>d.id===id);
 const snap=()=>clone({...db.biz,logo:undefined,sign:undefined});
 
 /* ---------- Numbering: one gap-free series per type; void instead of delete ---------- */
 const fmtNo=t=>{const s=db.seq[t];return s.prefix+String(s.next).padStart(s.pad,'0')};
-const assignNo=d=>{const s=db.seq[d.type];let no;do{no=fmtNo(d.type);d.seq=s.next;s.next++}while(db.docs.some(x=>x.no===no&&x.type===d.type));d.no=no};
-const maxSeq=t=>Math.max(0,...db.docs.filter(d=>d.type===t).map(d=>d.seq||0));
+const assignNo=d=>{
+ if(syOn()){ /* sync on: the cloud gives the final number; until then it is a draft (shown first in lists) */
+  d.draft=1;d.cr=Date.now();d.seq=9e9+Math.floor((d.cr-1.7e12)/1e3);d.no='DRAFT-'+uid().slice(0,4).toUpperCase();return;
+ }
+ const s=db.seq[d.type];let no;do{no=fmtNo(d.type);d.seq=s.next;s.next++}while(db.docs.some(x=>x.no===no&&x.type===d.type));d.no=no};
+const maxSeq=t=>Math.max(0,...db.docs.filter(d=>d.type===t&&!d.draft).map(d=>d.seq||0));
 
 /* ---------- Calculation ---------- */
 const calc=d=>{

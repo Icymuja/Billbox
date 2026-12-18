@@ -81,7 +81,7 @@ CL.draw=()=>{
  const g=$('#gate'),need=CLOUD.on&&CL.native()&&!CL.auth();
  g.className=need?'on':'';
  document.body.classList.toggle('locked',need);
- if(!need){g.innerHTML='';if(CL.wasLocked){CL.wasLocked=0;render();CL.check()}return}
+ if(!need){g.innerHTML='';if(CL.wasLocked){CL.wasLocked=0;render();CL.check();if(typeof SY!=='undefined')SY.boot()}return}
  CL.wasLocked=1;
  g.innerHTML=`<div class="gbox"><div class="glogo">\u2702\uFE0F</div><h1>TailorBill</h1>
   <p>Sign in with your Google account to use this app.</p>
@@ -106,7 +106,7 @@ window.cloudCard=()=>{
  return `<div class="card"><h3>Google account</h3><p class="mut">Signed in as <b>${esc(a.email)}</b></p>
   <div id="devs">${CL.list===null?'<p class="mut">Loading phones\u2026</p>':rows||'<p class="mut">No phones listed.</p>'}</div>
   ${CL.err&&CL.list&&!CL.list.length?`<div class="gerr">${esc(CL.err)}</div>`:''}
-  <div class="bar" style="margin-top:8px"><button class="b" data-act="clRef">Refresh</button><button class="b del" data-act="clOut">Sign out</button></div></div>`;
+  <div class="bar" style="margin-top:8px"><button class="b" data-act="clRef">Refresh</button><button class="b del" data-act="clOut">Sign out</button></div></div>${typeof SY!=='undefined'?SY.card():''}`;
 };
 
 /* start-up and resume */
