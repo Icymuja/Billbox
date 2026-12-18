@@ -13,21 +13,22 @@ const fit=()=>{const p=$('.paper'),d=p&&$('.doc',p);if(!d)return;const s=Math.mi
 
 /* ---------- Home ---------- */
 R.dash=()=>{
- const live=db.docs.filter(d=>d.status!=='Void'),m=today().slice(0,7);
- const sales=t=>live.filter(d=>d.type===t&&d.date.startsWith(m)).reduce((s,d)=>s+total(d),0);
- const out=live.filter(d=>isInv(d.type)).reduce((s,d)=>s+Math.max(total(d)-(+d.paid||0),0),0);
- const rcv=live.filter(d=>d.type==='RC'&&d.date.startsWith(m)).reduce((s,d)=>s+total(d),0);
+ const live=db.docs.filter(d=>d.status!=='Void');
+ const out=live.filter(d=>isInv(d.type)).reduce((s,d)=>s+Math.max(total(d)-(+d.paid||0),0),0)+live.filter(d=>isOrd(d.type)&&d.status==='Open').reduce((s,d)=>s+Math.max(total(d)-(+d.adv||0),0),0);
  const wk=new Date(Date.now()+7*864e5).toISOString().slice(0,10),oo=live.filter(d=>isOrd(d.type)&&d.status==='Open'),od7=oo.filter(d=>d.due&&d.due<=wk).length;
  const rec=db.docs.slice().sort((a,b)=>b.date.localeCompare(a.date)||(b.seq||0)-(a.seq||0)).slice(0,5);
  const cnt=t=>db.docs.filter(d=>d.type===t).length;
- const SC=[['settings','\uD83C\uDFE2','BUSINESS'],['clients','\uD83D\uDC64','CUSTOMER'],['products','\uD83D\uDCE6','PRODUCT'],['terms','\uD83D\uDCDC','TERMS'],['garments','\uD83D\uDC54','GARMENTS'],['fabrics','\uD83E\uDDF5','FABRICS'],['workshop','\u2702\uFE0F','WORKSHOP'],['tailors','\uD83D\uDC77','TAILORS'],['reports','\uD83D\uDCCA','REPORTS']];
- app.innerHTML=`<h2>Welcome</h2><small style="margin:-8px 0 12px">${esc(db.biz.name||'Billbook')}</small>
- ${db.biz.name?'':'<div class="card note">Start by adding your <a href="#/settings">business details</a>.</div>'}
- <div class="stats"><div class="stat a"><small>GST sales this month</small><b>\u20B9${n2(sales('INV'))}</b></div><div class="stat"><small>Non-GST sales this month</small><b>\u20B9${n2(sales('NB'))}</b></div><div class="stat"><small>Outstanding</small><b>\u20B9${n2(out)}</b></div><div class="stat"><small>Received this month</small><b>\u20B9${n2(rcv)}</b></div><div class="stat"><small>Open orders</small><b>${oo.length}</b></div><div class="stat"><small>Orders due in 7 days</small><b>${od7}</b></div></div>
- <div class="sc">${SC.map(x=>`<div data-act="nav" data-id="${x[0]}"><span>${x[1]}</span>${x[2]}</div>`).join('')}</div>
- <h3 style="margin:0 0 8px">Discover</h3>
- <div class="dcs">${TKEYS.map(t=>`<div class="dc" data-act="list" data-id="${t}"><em>${cnt(t)}</em><span class="ic">${TYPES[t].ic}</span><b>${TYPES[t].n}</b><small>${TYPES[t].desc}</small></div>`).join('')}</div>
- <h3 style="margin:14px 0 8px">Recent</h3>${rowsHtml(rec)}`;
+ const ACT=[['new/OD','\u2702\uFE0F','New Order','Measure and stitch','c1'],['new/UO','\uD83C\uDFE2','Bulk Order','Uniforms for a client','c2'],['new/INV','\uD83E\uDDFE','GST Bill','Tax invoice','c3'],['new/NB','\uD83D\uDCD2','Non-GST Bill','Simple bill','c4'],['new/QT','\uD83D\uDCDD','Quotation','Price estimate','c5'],['workshop','\uD83D\uDC77','Workshop','Cutting and tailors','c6']];
+ const REC=['OD','UO','INV','NB','QT','RC'];
+ const MORE=[['list','PO','\uD83D\uDED2','Purchase Orders'],['list','PI','\uD83D\uDCC4','Proforma'],['list','DN','\uD83D\uDE9A','Delivery Notes'],['nav','clients','\uD83D\uDC64','Customers'],['nav','products','\uD83D\uDCE6','Products'],['nav','garments','\uD83D\uDC54','Garment Types'],['nav','fabrics','\uD83E\uDDF5','Fabrics'],['nav','tailors','\uD83D\uDC77','Tailors'],['nav','terms','\uD83D\uDCDC','Terms'],['nav','settings','\uD83C\uDFE2','Business Info']];
+ app.innerHTML=`<div class="hero"><small>Welcome</small><b>${esc(db.biz.name||'TailorBill')}</b></div>
+ ${db.biz.name?'':'<div class="card note"><b>First step:</b> tap <a href="#/settings">Business Info</a> and enter your shop name.</div>'}
+ <div class="acts">${ACT.map(x=>`<div class="act ${x[4]}" data-act="nav" data-id="${x[0]}"><span>${x[1]}</span><div><b>${x[2]}</b><small>${x[3]}</small></div></div>`).join('')}</div>
+ <div class="sum"><div data-act="nav" data-id="workshop"><b>${oo.length}</b><small>Orders in progress</small></div><div data-act="nav" data-id="workshop"><b${od7?' class="warn"':''}>${od7}</b><small>Due in 7 days</small></div><div><b>\u20B9${n2(out).replace(/\.00$/,'')}</b><small>Money to collect</small></div></div>
+ <h3 class="sec">My records</h3>
+ <div class="recs">${REC.map(t=>`<div data-act="list" data-id="${t}"><span>${TYPES[t].ic}</span><b>${TYPES[t].n}</b><em>${cnt(t)}</em></div>`).join('')}</div>
+ <h3 class="sec">Recent</h3>${rowsHtml(rec)}
+ <details class="more"><summary>More options</summary><div class="sc">${MORE.map(x=>`<div data-act="${x[0]}" data-id="${x[1]}"><span>${x[2]}</span>${x[3]}</div>`).join('')}</div></details>`;
 };
 
 R.list=t=>{
@@ -123,7 +124,7 @@ const itemModal=i=>{
 A.prodFill=id=>{const p=db.products.find(x=>x.id===id);if(!p)return;$('#i_n').value=p.name;$('#i_h').value=p.hsn;$('#i_u').value=p.unit;if($('#i_r'))$('#i_r').value=p.rate;if($('#i_g'))$('#i_g').value=p.gst};
 A.itemSave=i=>{
  i=+i;const old=i>=0?ed.items[i]:{g:0};
- const it={n:gv('i_n'),h:gv('i_h'),u:gv('i_u')||'Nos',q:+$('#i_q').value||0,r:$('#i_r')?+$('#i_r').value||0:0,d:$('#i_d')?+$('#i_d').value||0:0,g:$('#i_g')?+$('#i_g').value:old.g};
+ const it={n:gv('i_n'),h:gv('i_h'),u:gv('i_u')||'Nos',q:+$('#i_q').value||0,r:$('#i_r')?+$('#i_r').value||0:0,d:$('#i_d')?+$('#i_d').value||0:0,g:$('#i_g')?+$('#i_g').value:old.g,dv:old.dv||0};
  if(!it.n)return toast('Enter item name',1);
  if(it.q<=0)return toast('Qty must be above 0',1);
  if(i>=0)ed.items[i]=it;else{
@@ -155,25 +156,26 @@ R.view=id=>{
  const d=find(id);if(!d)return go('#/dash');
  if(id!==viewId)vs=0;
  viewId=id;
- const s=stOf(d),v=s!=='Void',t=d.type,od=isOrd(t),ng=d.tax==='N';
+ const s=stOf(d),v=s!=='Void',t=d.type,od=isOrd(t),ng=d.tax==='N',f=dlvInfo(d);
  const links=[d.from&&'From '+d.from,d.ord&&'Order '+d.ord,(d.dn||[]).length&&'Delivery '+d.dn.join(', '),d.inv&&(t==='RC'?'':'Bill ')+d.inv].filter(Boolean).join(' \u00B7 ');
- app.innerHTML=`<div class="bar">
- <button class="b" data-act="list" data-id="${t}">\u2190 Back</button>
- <button class="b pri" data-act="sharePdf" data-id="${id}">Share PDF</button>
- <button class="b" data-act="savePdf" data-id="${id}">Download PDF</button>
- <button class="b" data-act="print" data-id="${id}">Print</button>
- <button class="b" data-act="share" data-id="${id}">Share text</button>
- ${v?`<button class="b" data-act="edit" data-id="${id}">Edit</button>`:''}
- ${isInv(t)&&v&&s!=='Paid'?`<button class="b" data-act="pay" data-id="${id}">+ Receipt</button>`:''}
- ${t==='QT'&&v&&!d.ord?`<button class="b" data-act="toOrder" data-id="${id}">\u2192 Order</button>`:''}
- ${od&&v?`<button class="b" data-act="toDN" data-id="${id}">\u2192 Delivery note</button>`:''}
- ${(t==='QT'||t==='PI'||od)&&v&&!d.inv?`<button class="b" data-act="convert" data-id="${id}">${ng?'\u2192 Non-GST bill':'\u2192 Invoice'}</button>`:''}
- ${v?`<button class="b del" data-act="void" data-id="${id}">Void</button>`:''}
+ const canDl=v&&['QT','PI','INV','NB','OD','UO'].includes(t)&&f.tot>0&&f.rem>0;
+ app.innerHTML=`<div class="vh"><button class="b sm" data-act="list" data-id="${t}">\u2190 Back</button><div class="vt"><b>${esc(d.no)}</b><span class="badge ${s}">${s}</span></div></div>
+ ${links?`<small style="margin-bottom:10px">${esc(links)}</small>`:''}
+ <div class="big">
+  <button class="b pri" data-act="sharePdf" data-id="${id}">\uD83D\uDCE4 Share PDF</button>
+  ${od&&v?`<button class="b pri2" data-act="slipShare" data-id="${id}">\uD83D\uDCCF Send slip to tailor</button>`:''}
+  ${canDl?`<button class="b" data-act="toDN" data-id="${id}">\uD83D\uDE9A Deliver items</button>`:''}
+  ${isInv(t)&&v&&s!=='Paid'?`<button class="b" data-act="pay" data-id="${id}">\uD83D\uDCB0 Receive money</button>`:''}
+  ${v?`<button class="b" data-act="edit" data-id="${id}">\u270F\uFE0F Edit</button>`:''}
  </div>
- ${links?`<small style="margin-bottom:8px">${esc(links)}</small>`:''}
- ${od?`<div class="bar"><small style="display:inline">Workshop slip</small><button class="b" data-act="toggleSlip">${vs?'View order':'Preview slip'}</button><button class="b pri" data-act="slipShare" data-id="${id}">Share slip PDF</button><button class="b" data-act="slipSave" data-id="${id}">Download slip</button></div>`:''}
- ${od&&v?`<div class="bar"><small style="display:inline">Stage</small><select data-chg="setStage" data-id="${id}">${sel(d.stage,STAGES[t].map(x=>[x,x]))}</select>${d.trial?`<small style="display:inline">Trial ${fd(d.trial)}</small>`:''}</div>`:''}
- <div class="bar"><small style="display:inline">Design</small><select data-chg="setTpl">${sel(d.tpl||'1',TPL)}</select></div>
+ ${f.tot>0&&f.done>0&&t!=='DN'?`<div class="card"><div class="row" style="margin:0"><b>Delivered</b><span>${f.done} of ${f.tot}</span></div><div class="pbar"><i style="width:${Math.round(f.done/f.tot*100)}%"></i></div></div>`:''}
+ ${od&&v?`<div class="card"><div class="row" style="margin:0"><b>Work progress</b><select data-chg="setStage" data-id="${id}" style="width:auto">${sel(d.stage,STAGES[t].map(x=>[x,x]))}</select></div>${d.trial?`<small>Trial date ${fd(d.trial)}</small>`:''}</div>`:''}
+ <details class="more"><summary>More options</summary>
+  <div class="bar"><button class="b" data-act="savePdf" data-id="${id}">Download PDF</button><button class="b" data-act="print" data-id="${id}">Print</button><button class="b" data-act="share" data-id="${id}">Share as text</button></div>
+  ${od?`<div class="bar"><button class="b" data-act="toggleSlip">${vs?'Show order':'Preview slip'}</button><button class="b" data-act="slipSave" data-id="${id}">Download slip</button></div>`:''}
+  <div class="bar">${t==='QT'&&v&&!d.ord?`<button class="b" data-act="toOrder" data-id="${id}">Make an order</button>`:''}${(t==='QT'||t==='PI'||od)&&v&&!d.inv?`<button class="b" data-act="convert" data-id="${id}">${ng?'Make non-GST bill':'Make GST bill'}</button>`:''}${v?`<button class="b del" data-act="void" data-id="${id}">Cancel this ${TYPES[t].lbl.toLowerCase()}</button>`:''}</div>
+  <div class="bar"><small style="display:inline">Bill style</small><select data-chg="setTpl">${sel(d.tpl||'1',TPL)}</select></div>
+ </details>
  <div class="paper">${vs&&od?slipHtml(d):docHtml(d)}</div>`;
  fit();
 };
@@ -186,13 +188,16 @@ A.share=id=>{
  if(navigator.share)navigator.share({text:t}).catch(()=>{});
  else{if(navigator.clipboard)navigator.clipboard.writeText(t);toast('Copied')}
 };
+const mkRc=(i,a,mode)=>{const r=Object.assign(blank('RC'),{clientId:i.clientId,cu:clone(i.cu),tpl:i.tpl,amt:a,mode:mode||'Cash',inv:i.id,invNo:i.no});assignNo(r);apply(r);db.docs.push(r);return r};
 A.pay=id=>{
- const i=find(id),bal=total(i)-(+i.paid||0);
- const a=parseFloat(prompt('Amount received (balance \u20B9'+n2(bal)+')',bal.toFixed(2)));
- if(!(a>0))return;
- const r=Object.assign(blank('RC'),{clientId:i.clientId,cu:clone(i.cu),tpl:i.tpl,amt:a,inv:i.id,invNo:i.no});
- assignNo(r);apply(r);db.docs.push(r);
- if(save()){toast('Receipt '+r.no+' created');render()}
+ const i=find(id),bal=Math.max(total(i)-(+i.paid||0),0);
+ modal(`<h3>Receive money</h3><p class="mut">${esc(i.no)} \u00B7 Balance \u20B9${n2(bal)}</p><div class="g"><label>Amount (\u20B9)<input id="py_a" type="number" inputmode="decimal" value="${bal.toFixed(2)}"></label><label>Paid by<select id="py_m">${sel('Cash',MODES)}</select></label></div><div class="bar" style="margin-top:14px"><button class="b pri" data-act="payGo" data-id="${id}">Save</button><button class="b" data-act="close">Cancel</button></div>`);
+};
+A.payGo=id=>{
+ const i=find(id),a=+$('#py_a').value;
+ if(!(a>0))return toast('Enter the amount',1);
+ const r=mkRc(i,a,$('#py_m').value);
+ if(save()){closeM();toast('Receipt '+r.no+' created');render()}
 };
 A.void=id=>{
  const d=find(id);

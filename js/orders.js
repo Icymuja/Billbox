@@ -5,7 +5,6 @@
    Order lines (doc.mlines): {n person, gid, i garment, u unit, q qty, fm G|S|N fabric mode,
    fid shop fabric id, fl metres/piece, fd description, f label, r price/piece, g gst, m {field:value}, t notes, sz size}
    ===================================================================== */
-const REL=['Self','Father','Brother','Son','Friend','VIP','Reference'];
 const mf=()=>String(db.biz.mfields||MF).split(/[,\n]/).map(x=>x.trim()).filter(Boolean);
 const pcs=d=>(d.mlines||[]).reduce((n,l)=>n+(+l.q||0),0);
 const gOf=l=>db.garments.find(g=>g.id===l.gid)||db.garments.find(g=>g.name.toLowerCase()===String(l.i||'').toLowerCase())||null;
@@ -48,8 +47,6 @@ const ordEditor=()=>{
   <label class="w2">Reference<input data-f="ref" value="${esc(ed.ref)}"></label>`:`
   <label class="w2">Saved customer (optional)<select data-chg="pickClient"><option value="">\u2014 New / walk-in \u2014</option>${clients}</select></label>
   <label class="w2">Customer name *<input data-cf="name" value="${esc(cu.name)}" autocomplete="off" placeholder="Enter customer name\u2026"></label>
-  <label class="w2">Relate to<input data-f="rel" value="${esc(ed.rel)}" placeholder="Self, Father, Brother\u2026"></label>
-  <div class="w2 chips">${REL.map(x=>`<button class="chip" data-act="relPick" data-id="${x}">${x}</button>`).join('')}</div>
   <label>Mobile<input type="tel" data-cf="phone" value="${esc(cu.phone)}" placeholder="optional"></label>
   <label>Target delivery<input type="date" data-f="due" value="${esc(ed.due)}"></label>
   <label>Order date<input type="date" data-f="date" value="${esc(ed.date)}"></label>
@@ -64,7 +61,6 @@ const ordEditor=()=>{
  showCu();drawItems();
 };
 A.setPri=k=>{ed.pri=k;document.querySelectorAll('[data-act=setPri]').forEach(b=>b.classList.toggle('on',b.dataset.id===k))};
-A.relPick=v=>{ed.rel=v;$('[data-f=rel]').value=v};
 const lineCards=()=>(ed.mlines||[]).map((l,i)=>{const corp=ed.type==='UO',fi=fabInfo(l);return `<div class="it"><div class="ib" data-act="lineEdit" data-id="${i}"><b>${i+1}. ${esc(corp?(l.n||'(no name)'):l.i)}</b><small>${corp?esc(l.i)+(fi?' \u00B7 ':''):''}${fi}${fi?' \u00B7 ':''}\u00D7${l.q}${l.sz?' \u00B7 '+esc(l.sz):''}${l.tl?' \u00B7 \uD83D\uDC77 '+esc(tlName(l.tl)):''}</small><small>${esc(Object.entries(l.m||{}).filter(x=>x[1]).map(x=>x[0]+' '+x[1]).join(' \u00B7 '))}</small></div><div class="r"><b>\u20B9${n2(l.q*l.r)}</b><button class="b sm del" data-act="lineDel" data-id="${i}">\u2715</button></div></div>`}).join('');
 
 /* ---------- Garment / person line editor (modal) ---------- */
@@ -158,12 +154,37 @@ A.toOrderGo=v=>{
  n.items=aggr(ls);assignNo(n);db.docs.push(n);q.status='Accepted';q.ord=n.no;
  if(save()){toast(`Created ${n.no} - add names & measurements`);go('#/edit/'+n.id)}
 };
+/* ---------- Delivery: choose exactly which items go out, optionally take money at the same time ---------- */
+const dlvRows=d=>isOrd(d.type)?(d.mlines||[]).map((l,i)=>({i,n:(d.type==='UO'&&l.n?l.n+' - ':'')+l.i+(l.f?' ('+l.f+')':''),q:+l.q||0,dv:+l.dv||0})):(d.items||[]).map((it,i)=>({i,n:it.n,q:+it.q||0,dv:+it.dv||0}));
+const dlvInfo=d=>{const r=dlvRows(d),tot=r.reduce((s,x)=>s+x.q,0),done=r.reduce((s,x)=>s+Math.min(x.dv,x.q),0);return{rows:r,tot,done,rem:tot-done}};
 A.toDN=id=>{
- const o=find(id);
- if(!confirm(`Create a delivery note from ${o.no}?`))return;
- const n=Object.assign(blank('DN'),{clientId:o.clientId,cu:clone(o.cu),branch:o.branch||'',tpl:o.tpl,ref:o.no,from:o.no,items:clone(o.items),tax:'N',biz:snap()});
- assignNo(n);db.docs.push(n);o.dn=(o.dn||[]).concat(n.no);if(o.status==='Open')o.status='Delivered';
- if(save()){toast('Created '+n.no);go('#/view/'+n.id)}
+ const d=find(id),f=dlvInfo(d),T=TYPES[d.type],money=isOrd(d.type)||isInv(d.type);
+ const bal=Math.max(total(d)-(isOrd(d.type)?+d.adv||0:+d.paid||0),0);
+ modal(`<h3>Deliver items</h3><p class="mut">${esc(d.no)} \u00B7 ${f.done} of ${f.tot} delivered${T.money&&money?' \u00B7 Balance \u20B9'+n2(bal):''}</p>
+ <small style="margin-bottom:8px">Tick what is going out now and set the quantity.</small>
+ ${f.rows.map(r=>{const rem=r.q-Math.min(r.dv,r.q);return rem>0?`<div class="dr"><label class="chk" style="margin:0;flex:1"><input type="checkbox" id="dc${r.i}" checked><span><b>${esc(r.n)}</b><small>Ordered ${r.q}${r.dv?' \u00B7 already delivered '+r.dv:''}</small></span></label><input id="dq${r.i}" class="dqi" type="number" inputmode="decimal" value="${rem}"></div>`:`<div class="dr"><span>\u2705 ${esc(r.n)}<small>Delivered</small></span></div>`}).join('')}
+ ${money?`<h3 style="margin-top:16px">Money received now (optional)</h3><div class="g" style="margin-top:8px"><label>Amount (\u20B9)<input id="dm_a" type="number" inputmode="decimal" placeholder="0"></label><label>Paid by<select id="dm_m">${sel('Cash',MODES)}</select></label></div>`:''}
+ <div class="bar" style="margin-top:16px"><button class="b pri" data-act="dnGo" data-id="${id}">Create delivery note</button><button class="b" data-act="close">Cancel</button></div>`);
+};
+A.dnGo=id=>{
+ const d=find(id),f=dlvInfo(d),pick=[];
+ for(const r of f.rows){
+  const c=$('#dc'+r.i);if(!c||!c.checked)continue;
+  const q=+$('#dq'+r.i).value||0,rem=r.q-Math.min(r.dv,r.q);
+  if(q<=0)continue;
+  if(q>rem)return toast(`${r.n}: only ${rem} left to deliver`,1);
+  pick.push({r,q});
+ }
+ if(!pick.length)return toast('Tick at least one item to deliver',1);
+ const amt=$('#dm_a')?+$('#dm_a').value||0:0,od=isOrd(d.type);
+ const items=pick.map(({r,q})=>{if(od)return{n:r.n,h:'',u:'Nos',q,r:0,d:0,g:0};const c=clone(d.items[r.i]);delete c.dv;c.q=q;return c});
+ const n=Object.assign(blank('DN'),{clientId:d.clientId,cu:clone(d.cu),branch:d.branch||'',tpl:d.tpl,ref:d.no,from:d.no,items,tax:'N',biz:snap()});
+ assignNo(n);db.docs.push(n);
+ pick.forEach(({r,q})=>{const o=od?d.mlines[r.i]:d.items[r.i];o.dv=(+o.dv||0)+q});
+ d.dn=(d.dn||[]).concat(n.no);
+ if(od&&dlvInfo(d).rem<=0){d.stage='Delivered';if(d.status==='Open')d.status='Delivered'}
+ if(amt>0){if(od)d.adv=(+d.adv||0)+amt;else if(isInv(d.type))mkRc(d,amt,$('#dm_m').value)}
+ if(save()){closeM();toast(`${n.no} created`+(amt>0?` \u00B7 \u20B9${n2(amt)} received`:''));go('#/view/'+n.id)}
 };
 
 /* ---------- Garment types ---------- */
@@ -227,7 +248,7 @@ A.fabDel=id=>{if(confirm('Delete this fabric? Existing orders keep their fabric 
 
 /* ---------- Tailors ---------- */
 const tlName=id=>{const t=db.tailors.find(x=>x.id===id);return t?t.name:''};
-const pending=id=>db.docs.filter(d=>isOrd(d.type)&&d.status==='Open').reduce((n,d)=>n+(d.mlines||[]).filter(l=>l.tl===id&&!l.sti).reduce((s,l)=>s+(+l.q||0),0),0);
+const pending=id=>db.docs.filter(d=>isOrd(d.type)&&d.status==='Open').reduce((n,d)=>n+(d.mlines||[]).filter(l=>l.tl===id&&!l.sti&&(+l.dv||0)<l.q).reduce((s,l)=>s+(+l.q||0),0),0);
 R.tailors=()=>{
  app.innerHTML=`<div class="row"><h2>Tailors</h2><button class="b pri" data-act="tlAdd">+ Add</button></div><p class="mut">Assign garments to tailors in an order line or in Workshop, then send each tailor only their own slip.</p>`+
  (db.tailors.map(t=>`<div class="li" data-act="tlEdit" data-id="${t.id}"><div><b>${esc(t.name)}</b><small>${esc(t.phone||'')}</small></div><div class="r"><b>${pending(t.id)}</b><small>pcs pending</small></div></div>`).join('')||'<p class="mut">No tailors yet</p>');
@@ -281,7 +302,7 @@ const wsMatch=()=>{
   if(WS.to&&dt>WS.to)return false;
   if(q&&!(d.no+' '+(d.cu.company||'')+' '+(d.cu.name||'')+' '+(d.cu.phone||'')+' '+(d.branch||'')).toLowerCase().includes(q))return false;
   return true;
- }).map(d=>({d,ix:(d.mlines||[]).map((l,i)=>i).filter(i=>{const l=d.mlines[i];return(WS.g==='ALL'||l.i===WS.g)&&(WS.tl==='ALL'||(WS.tl==='NONE'?!l.tl:l.tl===WS.tl))})}))
+ }).map(d=>({d,ix:(d.mlines||[]).map((l,i)=>i).filter(i=>{const l=d.mlines[i];return!(WS.show==='open'&&(+l.dv||0)>=l.q)&&(WS.g==='ALL'||l.i===WS.g)&&(WS.tl==='ALL'||(WS.tl==='NONE'?!l.tl:l.tl===WS.tl))})}))
  .filter(x=>x.ix.length)
  .sort((a,b)=>'EUN'.indexOf(a.d.pri||'N')-'EUN'.indexOf(b.d.pri||'N')||(a.d.due||'9').localeCompare(b.d.due||'9')||a.d.no.localeCompare(b.d.no));
 };

@@ -13,7 +13,7 @@ const docHtml=d=>{
  const hd=`<div class="hd pb">${logoHd(B)}
   <div class="bz"><div class="bn">${esc(k.name)}</div>${ln(br(k.addr))}${ln((k.phone?'\u260E '+esc(k.phone):'')+(k.phone&&k.email?' &nbsp; ':'')+(k.email?'\u2709 '+esc(k.email):''))}${k.state?ln(`<b>State Name</b> ${esc(k.state)}`):''}${k.gstin?ln(`<b>${esc(k.gstLabel||'GSTIN')}:</b> ${esc(k.gstin)}`):''}</div>
   <div class="ttl">${title}</div></div>`;
- const bt=`<div class="bt"><b>${T.party}</b>${ln(esc(cu.company||cu.name))}${cu.company&&cu.name?ln(esc(cu.name)):''}${d.rel?ln('<b>Relation:</b> '+esc(d.rel)):''}${ln(br(cu.addr))}${d.branch?ln('<b>Branch:</b> '+esc(d.branch)):''}${cu.phone?ln('\u260E '+esc(cu.phone)):''}${ln(esc(cu.email))}${cu.gstin?ln(`<b>GSTIN:</b> ${esc(cu.gstin)}`):''}${cu.state?ln(`<b>State Name:</b> ${esc(cu.state)}`):''}</div>`;
+ const bt=`<div class="bt"><b>${T.party}</b>${ln(esc(cu.company||cu.name))}${cu.company&&cu.name?ln(esc(cu.name)):''}${ln(br(cu.addr))}${d.branch?ln('<b>Branch:</b> '+esc(d.branch)):''}${cu.phone?ln('\u260E '+esc(cu.phone)):''}${ln(esc(cu.email))}${cu.gstin?ln(`<b>GSTIN:</b> ${esc(cu.gstin)}`):''}${cu.state?ln(`<b>State Name:</b> ${esc(cu.state)}`):''}</div>`;
  const mi=`<div class="mi">${row(T.lbl+'#',esc(d.no))}${row(T.lbl+' Date:',fd(d.date))}${d.due?row(T.due+':',fd(d.due)):''}${d.ref?row('Ref:',esc(d.ref)):''}${isOrd(d.type)?(d.pri&&d.pri!=='N'?row('Priority:','<b class="vd">'+PRI[d.pri]+'</b>'):'')+row('Pieces:',pcs(d))+(d.trial?row('Trial date:',fd(d.trial)):''):''}${d.from?row('From:',esc(d.from)):''}${d.status==='Void'?'<div class="vd">VOID</div>':''}</div>`;
  let body='';
  if(d.type==='RC'){
@@ -46,7 +46,7 @@ const slipHtml=d=>{
  const k=d.biz||{},cu=d.cu||{},B=db.biz,ls=d.mlines||[],corp=d.type==='UO';
  const fs=l=>{const g=gOf(l);return g?g.fields.map(f=>f.l):mf()};
  const hd=`<div class="hd pb">${logoHd(B)}<div class="bz"><div class="bn">${esc(k.name)}</div>${ln(k.phone?'\u260E '+esc(k.phone):'')}</div><div class="ttl">MEASUREMENT SLIP</div></div>`;
- const info=`<div class="mt pb"><div class="bt"><b>${corp?'CLIENT':'CUSTOMER'}</b>${ln(esc(cu.company||cu.name))}${cu.company&&cu.name?ln(esc(cu.name)):''}${d.rel?ln('<b>Relation:</b> '+esc(d.rel)):''}${d.branch?ln('<b>Branch:</b> '+esc(d.branch)):''}${cu.phone?ln('\u260E '+esc(cu.phone)):''}</div><div class="mi">${row('Order#',esc(d.no))}${row('Order date:',fd(d.date))}${d.due?row('Delivery date:',fd(d.due)):''}${d.pri&&d.pri!=='N'?row('Priority:','<b class="vd">'+PRI[d.pri].toUpperCase()+'</b>'):''}${d.trial?row('Trial date:',fd(d.trial)):''}${d._tag?row('For:','<b>'+esc(d._tag)+'</b>'):''}${row('Pieces:',pcs(d))}${d.ref?row('Ref:',esc(d.ref)):''}</div></div>`;
+ const info=`<div class="mt pb"><div class="bt"><b>${corp?'CLIENT':'CUSTOMER'}</b>${ln(esc(cu.company||cu.name))}${cu.company&&cu.name?ln(esc(cu.name)):''}${d.branch?ln('<b>Branch:</b> '+esc(d.branch)):''}${cu.phone?ln('\u260E '+esc(cu.phone)):''}</div><div class="mi">${row('Order#',esc(d.no))}${row('Order date:',fd(d.date))}${d.due?row('Delivery date:',fd(d.due)):''}${d.pri&&d.pri!=='N'?row('Priority:','<b class="vd">'+PRI[d.pri].toUpperCase()+'</b>'):''}${d.trial?row('Trial date:',fd(d.trial)):''}${d._tag?row('For:','<b>'+esc(d._tag)+'</b>'):''}${row('Pieces:',pcs(d))}${d.ref?row('Ref:',esc(d.ref)):''}</div></div>`;
  const sum=`<table class="dtb"><thead><tr><th>#</th><th>ITEM / FABRIC</th><th class="r">QTY</th></tr></thead><tbody>${(d.items||[]).map((r,i)=>`<tr class="pb"><td>${i+1}</td><td><b>${esc(r.n)}</b></td><td class="r">${r.q}</td></tr>`).join('')}</tbody></table>`;
  const ft={};ls.filter(l=>l.fm==='S'&&l.fid).forEach(l=>{ft[l.f]=(ft[l.f]||0)+(+l.fl||0)*l.q});
  const fab=Object.keys(ft).length?`<div class="nt pb"><b>FABRIC FROM SHOP</b><br>${Object.entries(ft).map(([n,m])=>esc(n)+' \u2013 <b>'+(+m.toFixed(2))+' m</b>').join('<br>')}</div>`:'';
@@ -97,16 +97,25 @@ const addHtml=async(P,html)=>{
 /* Android app (Capacitor): WebView cannot download blobs, so files go through the native share sheet */
 const native=()=>!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
 const b64=blob=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.readAsDataURL(blob)});
+const errMsg=e=>String((e&&(e.message||e.errorMessage))||e||'').slice(0,100);
+const isCancel=e=>/cancel|abort|dismiss/i.test(errMsg(e));
+/* save to app cache, then open the Android share sheet; falls back step by step and reports the real error */
 const nativeShare=async(blob,name)=>{
- const FS=Capacitor.registerPlugin('Filesystem'),SH=Capacitor.registerPlugin('Share');
- const r=await FS.writeFile({path:name,data:await b64(blob),directory:'CACHE'});
- await SH.share({title:name,files:[r.uri]});
+ const C=window.Capacitor,FS=(C.Plugins&&C.Plugins.Filesystem)||C.registerPlugin('Filesystem'),SH=(C.Plugins&&C.Plugins.Share)||C.registerPlugin('Share');
+ let r;
+ try{r=await FS.writeFile({path:name,data:await b64(blob),directory:'CACHE'})}catch(e){throw new Error('Save: '+errMsg(e))}
+ const errs=[];
+ try{await SH.share({title:name,files:[r.uri],dialogTitle:name});return}catch(e){if(isCancel(e))throw e;errs.push(errMsg(e))}
+ try{await SH.share({title:name,url:r.uri,dialogTitle:name});return}catch(e){if(isCancel(e))throw e;errs.push(errMsg(e))}
+ try{const f=new File([blob],name,{type:blob.type||'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(isCancel(e))throw e;errs.push(errMsg(e))}
+ throw new Error('Share: '+errs.join(' | '));
 };
+const nativeFail=e=>{if(!isCancel(e))toast('Sharing failed: '+errMsg(e),1)};
 const dl=(blob,name)=>{
- if(native()){nativeShare(blob,name).catch(e=>{if(!/cancel/i.test(String(e&&e.message||e)))toast('Could not open share sheet',1)});return}
+ if(native()){nativeShare(blob,name).catch(nativeFail);return}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4e3)};
 const shareFile=async(blob,name,type,share)=>{
- if(native()){try{await nativeShare(blob,name);toast('Done')}catch(e){if(!/cancel/i.test(String(e&&e.message||e)))toast('Sharing failed',1)}return}
+ if(native()){try{await nativeShare(blob,name);toast('Done')}catch(e){nativeFail(e)}return}
  if(!share){dl(blob,name);toast('Downloaded');return}
  const file=new File([blob],name,{type});
  if(navigator.canShare&&navigator.canShare({files:[file]})){

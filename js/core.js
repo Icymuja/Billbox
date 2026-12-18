@@ -4,7 +4,7 @@
    Load order: core, docs, views, orders, reports, app
    Upgrade path: bump VER, add MIG[oldVer]=db=>{...}; bump the cache name in sw.js.
    ===================================================================== */
-const KEY='invapp_db',VER=4,APPV='3.2';
+const KEY='invapp_db',VER=4,APPV='3.3';
 const $=(s,r=document)=>r.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -18,14 +18,14 @@ const sel=(v,l)=>l.map(([k,t])=>`<option value="${esc(k)}"${String(k)===String(v
 const sk=s=>String(s||'').toLowerCase().replace(/[^a-z]/g,'');
 const app=$('#app'),A={},R={};
 let toastT;
-const toast=(t,err)=>{const e=$('#toast');e.textContent=t;e.className='show'+(err?' err':'');clearTimeout(toastT);toastT=setTimeout(()=>e.className='',2600)};
+const toast=(t,err)=>{const e=$('#toast');e.textContent=t;e.className='show'+(err?' err':'');clearTimeout(toastT);toastT=setTimeout(()=>e.className='',err?7000:2600)};
 
 /* ---------- Document types ---------- */
 const TYPES={
  QT:{n:'Quotation',ic:'\uD83D\uDCDD',desc:'Manage all quotations',pre:'QT-',lbl:'Quotation',party:'BILL TO',pn:'Customer',due:'Valid until',money:1,items:1,tax:1,pay:1,ttl:'QUOTATION'},
- OD:{n:'Retail Order',ic:'\u2702\uFE0F',desc:'Walk-in tailoring orders',pre:'RO-',lbl:'Order',party:'CUSTOMER',pn:'Customer',due:'Delivery date',money:1,items:1,tax:1,pay:1,ttl:'ORDER'},
- UO:{n:'Uniform Order',ic:'\uD83C\uDFE2',desc:'Corporate & bulk uniform orders',pre:'UO-',lbl:'Order',party:'CLIENT',pn:'Client',due:'Delivery date',money:1,items:1,tax:1,pay:1,ttl:'UNIFORM ORDER'},
- INV:{n:'Invoice',ic:'\uD83E\uDDFE',desc:'GST invoices (own number series)',pre:'INV-',lbl:'Invoice',party:'BILL TO',pn:'Customer',due:'Due date',money:1,items:1,tax:1,pay:1,ttl:'INVOICE'},
+ OD:{n:'Order',ic:'\u2702\uFE0F',desc:'Walk-in tailoring orders',pre:'RO-',lbl:'Order',party:'CUSTOMER',pn:'Customer',due:'Delivery date',money:1,items:1,tax:1,pay:1,ttl:'ORDER'},
+ UO:{n:'Bulk Order',ic:'\uD83C\uDFE2',desc:'Corporate & bulk uniform orders',pre:'UO-',lbl:'Order',party:'CLIENT',pn:'Client',due:'Delivery date',money:1,items:1,tax:1,pay:1,ttl:'UNIFORM ORDER'},
+ INV:{n:'GST Bill',ic:'\uD83E\uDDFE',desc:'GST invoices (own number series)',pre:'INV-',lbl:'Invoice',party:'BILL TO',pn:'Customer',due:'Due date',money:1,items:1,tax:1,pay:1,ttl:'INVOICE'},
  NB:{n:'Non-GST Bill',ic:'\uD83D\uDCD2',desc:'Bills without GST (separate numbers)',pre:'NG-',lbl:'Bill',party:'BILL TO',pn:'Customer',due:'Due date',money:1,items:1,tax:0,pay:1,ttl:'BILL'},
  PO:{n:'Purchase Order',ic:'\uD83D\uDED2',desc:'Manage all purchase orders',pre:'PO-',lbl:'PO',party:'VENDOR',pn:'Vendor',due:'Delivery date',money:1,items:1,tax:1,pay:0,ttl:'PURCHASE ORDER'},
  PI:{n:'Proforma Invoice',ic:'\uD83D\uDCC4',desc:'Manage all proforma invoices',pre:'PI-',lbl:'Proforma',party:'BILL TO',pn:'Customer',due:'Valid until',money:1,items:1,tax:1,pay:1,ttl:'PROFORMA INVOICE'},

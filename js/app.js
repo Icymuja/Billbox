@@ -77,13 +77,13 @@ document.addEventListener('keydown',e=>{
 });
 
 /* bottom navigation; deeper pages highlight the tab they belong to */
-const NAV=[['dash','Home','\uD83C\uDFE0'],['clients','Customers','\uD83D\uDC65'],['products','Products','\uD83D\uDCE6'],['reports','Reports','\uD83D\uDCCA'],['settings','Settings','\u2699\uFE0F']];
+const NAV=[['dash','Home','\uD83C\uDFE0'],['workshop','Workshop','\u2702\uFE0F'],['clients','Customers','\uD83D\uDC65'],['reports','Reports','\uD83D\uDCCA'],['settings','Settings','\u2699\uFE0F']];
 $('#nav').innerHTML=NAV.map(n=>`<a href="#/${n[0]}" data-t="${n[0]}"><span>${n[2]}</span>${n[1]}</a>`).join('');
 
 function render(){
  closeM();LM=null;
  const [p0,a]=location.hash.slice(2).split('/'),p=R[p0]?p0:'dash';
- const tab=['clients','products','reports','settings'].includes(p)?p:'dash';
+ const tab=['workshop','clients','reports','settings'].includes(p)?p:'dash';
  document.querySelectorAll('#nav a').forEach(x=>x.classList.toggle('on',x.dataset.t===tab));
  R[p](a);scrollTo(0,0);
 }
