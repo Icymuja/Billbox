@@ -230,3 +230,9 @@ body.locked #nav{display:none}
 .gerr{background:#fee2e2;color:#991b1b;border-radius:10px;padding:10px 12px;font-size:14px;text-align:left}
 .dev{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #e5e7eb}
 .dev.gone{opacity:.55}.dev .warn{color:#b45309;font-size:13px}
+
+.gor{color:var(--mu);font-size:14px;margin:-4px 0}
+.acct{padding:12px 0;border-top:1px solid var(--bd);display:flex;flex-direction:column;gap:8px}
+.dr2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bdg{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:1px 9px}
+.bdg.ok{background:#dcfce7;color:#166534}.bdg.wa{background:#fef3c7;color:#92400e}.bdg.er{background:#fee2e2;color:#991b1b}

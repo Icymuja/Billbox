@@ -4,7 +4,7 @@
    Load order: core, docs, views, orders, reports, app
    Upgrade path: bump VER, add MIG[oldVer]=db=>{...}; bump the cache name in sw.js.
    ===================================================================== */
-const KEY='invapp_db',VER=4,APPV='3.6';
+const KEY='invapp_db',VER=4,APPV='3.7';
 const $=(s,r=document)=>r.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -84,6 +84,8 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));if(typeof SY!==
 const syOn=()=>typeof SY!=='undefined'&&SY.on();
 const SY_off=()=>typeof SY!=='undefined'&&SY.needOnline();
 const find=id=>db.docs.find(d=>d.id===id);
+/* items shared by the admin are read only for normal accounts */
+const roCat=(a,id)=>{const x=a.find(y=>y.id===id);if(x&&x._cat){toast('Shared by the admin - cannot be changed',1);return true}return false};
 const snap=()=>clone({...db.biz,logo:undefined,sign:undefined});
 
 /* ---------- Numbering: one gap-free series per type; void instead of delete ---------- */

@@ -5,6 +5,7 @@
    the phone is online. GST bills (INV) are never created offline. */
 const SY={K:'invapp_sync',st:{on:0,base:{},pull:0,last:0},err:'',quiet:0,lid:null,q:Promise.resolve(),queued:0,tm:0};
 const SK={d:'docs',c:'clients',p:'products',t:'terms',g:'garments',f:'fabrics',w:'tailors'};
+const CATK={p:1,g:1,f:1}; /* products, garments, fabrics: the admin's list is shared to every account (one way) */
 CLOUD.project='tailorbill-e959a';
 SY.load=()=>{try{const s=JSON.parse(localStorage.getItem(SY.K)||'null');if(s&&s.base)SY.st=s}catch(e){}};
 SY.keep=()=>{try{localStorage.setItem(SY.K,JSON.stringify(SY.st))}catch(e){}};
@@ -14,7 +15,7 @@ SY.needOnline=()=>SY.on()&&!SY.net();
 SY.hash=r=>{const s=JSON.stringify(r);let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return h+'.'+s.length};
 SY.setRec=()=>({id:'biz',biz:db.biz,seq:Object.fromEntries(TKEYS.map(t=>[t,{prefix:db.seq[t].prefix,pad:db.seq[t].pad}]))});
 SY.get=key=>{const i=key.indexOf(':'),k=key.slice(0,i),id=key.slice(i+1);return k==='s'?SY.setRec():(db[SK[k]]||[]).find(r=>r.id===id)};
-SY.recs=()=>{const m={'s:biz':SY.setRec()};for(const k in SK)(db[SK[k]]||[]).forEach(r=>{if(r&&r.id)m[k+':'+r.id]=r});return m};
+SY.recs=()=>{const m={'s:biz':SY.setRec()};for(const k in SK)(db[SK[k]]||[]).forEach(r=>{if(r&&r.id&&!r._cat)m[k+':'+r.id]=r});return m};
 SY.qsave=()=>{SY.quiet=1;try{save()}finally{SY.quiet=0}};
 SY.serial=f=>{const p=SY.q.then(f);SY.q=p.catch(()=>{});return p};
 
@@ -79,10 +80,11 @@ SY.push=async()=>{
  for(let i=0;i<pend.length;i+=100){
   const part=pend.slice(i,i+100);
   const ops=part.map(key=>{
-   const b=B[key],j=key.indexOf(':'),k=key.slice(0,j),id=key.slice(j+1),ref=CL.path('records',k+'_'+id);
+   const b=B[key],j=key.indexOf(':'),k=key.slice(0,j),id=key.slice(j+1),ref=(CATK[k]&&CL.isAdmin())?'catalog/'+k+'_'+id:CL.path('records',k+'_'+id);
    if(b.del)return{type:'set',reference:ref,data:{k,id,del:true,u:b.lu,by:me,sv:VER}};
    b.cur=SY.hash(R[key]);
-   return{type:'set',reference:ref,data:{k,id,d:JSON.stringify(R[key]),u:b.lu,by:me,sv:VER}};
+   const rec=(CATK[k]&&CL.isAdmin()&&k==='f')?{...R[key],stock:0}:R[key]; /* the admin's own stock is never shared */
+   return{type:'set',reference:ref,data:{k,id,d:JSON.stringify(rec),u:b.lu,by:me,sv:VER}};
   });
   await CL.race(FS.writeBatch({operations:ops}),25000);
   part.forEach(key=>{const b=B[key];if(b.del)delete B[key];else{b.h=b.cur;b.u=b.lu;delete b.lu;delete b.cur}});
@@ -100,8 +102,8 @@ SY.put=(k,o)=>{
  if(i<0)a.push(o);else a[i]=o;
  if(k==='d'&&!o.draft){const s=db.seq[o.type];if(s&&o.seq>=s.next)s.next=o.seq+1}
 };
-SY.apply=list=>{
- const B=SY.st.base;let ch=0,mx=SY.st.pull||0;
+SY.apply=(list,src)=>{
+ const B=SY.st.base,pk=src==='c'?'cpull':'pull';let ch=0,mx=SY.st[pk]||0;
  for(const r of list){
   if(!r||!r.k||!r.id)continue;
   if(r.u>mx)mx=r.u;
@@ -116,7 +118,26 @@ SY.apply=list=>{
   let o;try{o=JSON.parse(r.d)}catch(e){continue}
   SY.put(r.k,o);B[key]={h:SY.hash(SY.get(key)),u:r.u};ch++;
  }
- SY.st.pull=mx;
+ SY.st[pk]=mx;
+ if(ch){SY.qsave();SY.refresh()}
+ SY.keep();return ch;
+};
+/* a normal account receives the admin's products / garments / fabrics (read only, never pushed back) */
+SY.applyCat=list=>{
+ const C=SY.st.cat2||(SY.st.cat2={});let ch=0,mx=SY.st.cpull||0;
+ for(const r of list){
+  if(!r||!CATK[r.k]||!r.id)continue;
+  if(r.u>mx)mx=r.u;
+  if(r.sv>VER)continue;
+  const key=r.k+':'+r.id;
+  if((C[key]||0)>=r.u)continue;
+  C[key]=r.u;
+  const a=db[SK[r.k]],i=a.findIndex(x=>x.id===r.id);
+  if(r.del){if(i>=0&&a[i]._cat){a.splice(i,1);ch++}continue}
+  let o;try{o=JSON.parse(r.d)}catch(e){continue}
+  o._cat=1;if(r.k==='f')o.stock=i>=0?(+a[i].stock||0):0;if(i<0)a.push(o);else a[i]=o;ch++;
+ }
+ SY.st.cpull=mx;
  if(ch){SY.qsave();SY.refresh()}
  SY.keep();return ch;
 };
@@ -128,15 +149,23 @@ SY.refresh=()=>{
  if(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&$('#app').contains(ae))return;
  try{render()}catch(e){}
 };
-SY.listen=async()=>{
- const FS=CL.plug('FirebaseFirestore');if(!FS||SY.lid||!SY.on())return;
+SY.watch=async(ref,cursor,cb)=>{
+ const FS=CL.plug('FirebaseFirestore');if(!FS)return;
  try{
-  SY.lid=await FS.addCollectionSnapshotListener({reference:CL.path('records'),
-   compositeFilter:{type:'and',queryConstraints:[{type:'where',fieldPath:'u',opStr:'>',value:Math.max(0,(SY.st.pull||0)-6e5)}]}},
-   (ev,err)=>{if(err){SY.err=CL.msg(err);return}if(ev&&ev.snapshots)SY.apply(ev.snapshots.map(s=>s.data).filter(Boolean))});
+  const id=await FS.addCollectionSnapshotListener({reference:ref,
+   compositeFilter:{type:'and',queryConstraints:[{type:'where',fieldPath:'u',opStr:'>',value:Math.max(0,cursor-6e5)}]}},
+   (ev,err)=>{if(err){SY.err=CL.msg(err);return}if(ev&&ev.snapshots)cb(ev.snapshots.map(s=>s.data).filter(Boolean))});
+  SY.lids.push(id);
  }catch(e){SY.err=CL.msg(e)}
 };
-SY.unlisten=async()=>{const FS=CL.plug('FirebaseFirestore');if(FS&&SY.lid){try{await FS.removeSnapshotListener({callbackId:SY.lid})}catch(e){}}SY.lid=null};
+SY.lids=[];
+SY.listen=async()=>{
+ if(SY.lids.length||!SY.on())return;
+ await SY.watch(CL.path('records'),SY.st.pull||0,l=>SY.apply(l));
+ if(CL.isAdmin())await SY.watch('catalog',SY.st.cpull||0,l=>SY.apply(l,'c'));
+};
+SY.catListen=async()=>{if(SY.catOn||!CL.auth()||CL.isAdmin())return;SY.catOn=1;await SY.watch('catalog',SY.st.cpull||0,l=>SY.applyCat(l))};
+SY.unlisten=async()=>{const FS=CL.plug('FirebaseFirestore');if(FS)for(const id of SY.lids){try{await FS.removeSnapshotListener({callbackId:id})}catch(e){}}SY.lids=[];SY.catOn=0};
 
 /* --- one sync pass: number drafts, push changes --- */
 SY.run=()=>{
@@ -146,6 +175,7 @@ SY.run=()=>{
   SY.queued=0;
   if(!SY.on()||!SY.net())return;
   SY.err='';
+  if(CL.isAdmin()&&!SY.st.catm){for(const k in SY.st.base)if(CATK[k[0]]&&k[1]===':')SY.st.base[k].h='_';SY.st.catm=1}
   try{SY.scan();await SY.number();SY.scan();await SY.push();SY.st.last=Date.now()}
   catch(e){SY.err=CL.msg(e)}
   SY.keep();SY.ui();
@@ -157,7 +187,9 @@ SY.ui=()=>{
  const ae=document.activeElement;if(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return;
  try{render()}catch(e){}
 };
-SY.boot=()=>{if(SY.on()){SY.run();SY.listen()}};
+SY.boot=()=>{SY.catListen();if(SY.on()){SY.run();SY.listen()}};
+/* a different account on the same phone must never push the previous account's data */
+SY.owner=e=>{if(SY.st.owner&&SY.st.owner!==e){SY.unlisten();SY.st={on:0,base:{},pull:0,last:0}}SY.st.owner=e;SY.keep()};
 
 /* --- turn sync on for this phone --- */
 SY.enable=async()=>{
@@ -171,7 +203,7 @@ SY.enable=async()=>{
    /* first phone: its data becomes the cloud copy */
    if(!confirm('Upload this phone\'s data to the cloud and start sync?'))return;
    await CL.race(FS.writeBatch({operations:TKEYS.map(t=>({type:'set',reference:CL.path('counters',t),data:{n:Math.max(maxSeq(t),db.seq[t].next-1)}}))}),20000);
-   SY.st={on:1,base:{},pull:0,last:0};
+   SY.st={on:1,base:{},pull:0,last:0,owner:CL.mail()};
    await SY.run();
    if(SY.err)throw new Error(SY.err);
    await CL.race(FS.setDocument({reference:CL.path('meta','init'),data:{by:CL.devId(),at:Date.now(),v:VER}}),15000);
@@ -180,17 +212,17 @@ SY.enable=async()=>{
    const has=db.docs.length||db.clients.length||db.products.length;
    if(has&&!confirm('The cloud already has data from another phone.\n\nThis phone\'s current data will be REPLACED by the cloud data. A backup copy is kept on this phone first. Continue?'))return;
    if(has){try{localStorage.setItem('invapp_db_prelink',JSON.stringify(db))}catch(e){}}
-   db=norm({});SY.st={on:1,base:{},pull:0,last:0};
+   db=norm({});SY.st={on:1,base:{},pull:0,last:0,owner:CL.mail()};
    const r=await CL.race(FS.getCollection({reference:CL.path('records')}),30000);
    SY.apply(r.snapshots.map(s=>s.data).filter(Boolean));
    await SY.run();
   }
-  SY.st.on=1;SY.keep();SY.listen();toast('Sync is on');render();
+  SY.st.on=1;SY.keep();await SY.unlisten();SY.st.cpull=0;SY.boot();toast('Sync is on');render();
  }catch(e){SY.st.on=0;SY.keep();SY.err=CL.msg(e);toast('Sync failed: '+SY.err,1);render()}
 };
 SY.disable=async()=>{
  if(!confirm('Turn sync off on this phone? Your data stays here.'))return;
- await SY.unlisten();SY.st={on:0,base:{},pull:0,last:0};SY.keep();render();
+ await SY.unlisten();SY.st={on:0,base:{},pull:0,last:0,owner:CL.mail()};SY.keep();render();
 };
 
 SY.card=()=>{

@@ -259,7 +259,7 @@ A.clientDel=id=>{if(confirm('Delete this customer? Existing documents keep their
 /* ---------- Products ---------- */
 R.products=()=>{
  app.innerHTML=`<div class="row"><h2>Products</h2><button class="b pri" data-act="prodAdd">+ Add</button></div><input id="q" class="search" placeholder="Search"><div id="lst"></div>`;
- const fill=()=>{const q=$('#q').value.toLowerCase();$('#lst').innerHTML=db.products.filter(p=>p.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<div class="li" data-act="prodEdit" data-id="${p.id}"><div><b>${esc(p.name)}</b><small>${p.hsn?'HSN '+esc(p.hsn)+' \u00B7 ':''}GST ${p.gst}%</small></div><b>\u20B9${n2(p.rate)}<small>/ ${esc(p.unit)}</small></b></div>`).join('')||'<p class="mut">No products yet</p>'};
+ const fill=()=>{const q=$('#q').value.toLowerCase();$('#lst').innerHTML=db.products.filter(p=>p.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<div class="li" data-act="prodEdit" data-id="${p.id}"><div><b>${esc(p.name)}</b>${p._cat?' <span class="tg">Shared</span>':''}<small>${p.hsn?'HSN '+esc(p.hsn)+' \u00B7 ':''}GST ${p.gst}%</small></div><b>\u20B9${n2(p.rate)}<small>/ ${esc(p.unit)}</small></b></div>`).join('')||'<p class="mut">No products yet</p>'};
  $('#q').oninput=fill;fill();
 };
 const prodModal=id=>{
@@ -272,7 +272,7 @@ const prodModal=id=>{
  <div class="bar" style="margin-top:12px"><button class="b pri" data-act="prodSave" data-id="${id||''}">Save</button><button class="b" data-act="close">Cancel</button>${id?`<button class="b del" data-act="prodDel" data-id="${id}">Delete</button>`:''}</div>`);
 };
 A.prodAdd=()=>prodModal('');
-A.prodEdit=id=>prodModal(id);
+A.prodEdit=id=>{if(roCat(db.products,id))return;prodModal(id)};
 A.prodSave=id=>{
  const p={id:id||uid(),name:gv('p_name'),hsn:gv('p_hsn'),unit:gv('p_unit')||'Nos',rate:+$('#p_rate').value||0,gst:+$('#p_gst').value};
  if(!p.name)return toast('Name required',1);

@@ -2,26 +2,50 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // The ONLY email kept here is the admin. Everyone else is added in the app (Admin tab).
+    // The ONLY email kept here is the admin (all lowercase). Everyone else is managed in the app (Admin tab).
     function signedIn() {
       return request.auth != null && request.auth.token.email_verified == true;
     }
-    function admin() {
-      return signedIn() && request.auth.token.email == 'REPLACE_WITH_ADMIN_GMAIL@gmail.com';
+    function mail() {
+      return request.auth.token.email.lower();
     }
-    function member() {
-      return signedIn() && exists(/databases/$(database)/documents/ws/main/users/$(request.auth.token.email.lower()));
+    function isAdmin() {
+      return signedIn() && mail() == 'REPLACE_WITH_ADMIN_GMAIL@gmail.com';
     }
-
-    // list of allowed people: only the admin can change it
-    match /ws/main/users/{email} {
-      allow read: if admin() || member();
-      allow write: if admin();
+    function activeAcct(e) {
+      return get(/databases/$(database)/documents/accts/$(e)).data.status in ['trial', 'active']
+        && get(/databases/$(database)/documents/accts/$(e)).data.exp > request.time.toMillis();
     }
 
-    // everything else in the workspace: admin and listed people
+    // admin's own workspace
     match /ws/main/{col}/{id} {
-      allow read, write: if (admin() || member()) && col != 'users';
+      allow read, write: if isAdmin();
+    }
+
+    // products / garments / fabrics published by the admin; every active account can read them
+    match /catalog/{id} {
+      allow read: if isAdmin() || (signedIn() && activeAcct(mail()));
+      allow write: if isAdmin();
+    }
+
+    // one document per person: status trial / active / revoked + expiry (ms)
+    match /accts/{email} {
+      allow read: if isAdmin() || (signedIn() && mail() == email);
+      // a person may create ONLY their own 7-day trial; everything else is admin only
+      allow create: if isAdmin() || (signedIn() && mail() == email
+        && request.resource.data.status == 'trial'
+        && request.resource.data.exp <= request.time.toMillis() + 604800000 + 300000
+        && request.resource.data.keys().hasOnly(['email', 'name', 'status', 'exp', 'created']));
+      allow update, delete: if isAdmin();
+
+      // the admin can only see / reset phones, never the person's bills
+      match /devices/{id} {
+        allow read, write: if isAdmin() || (signedIn() && mail() == email && activeAcct(email));
+      }
+      // private data of that person
+      match /{col}/{id} {
+        allow read, write: if signedIn() && mail() == email && activeAcct(email);
+      }
     }
   }
 }

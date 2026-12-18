@@ -194,7 +194,7 @@ const sizesText=g=>Object.entries(g.sizes||{}).map(([s,m])=>s+': '+Object.entrie
 const parseSizes=t=>{const o={};t.split('\n').forEach(line=>{const i=line.indexOf(':');if(i<1)return;const s=line.slice(0,i).trim(),m={};line.slice(i+1).split(',').forEach(p=>{const j=p.indexOf('=');if(j>0){const k=p.slice(0,j).trim(),v=p.slice(j+1).trim();if(k&&v)m[k]=v}});if(s&&Object.keys(m).length)o[s]=m});return o};
 R.garments=()=>{
  app.innerHTML=`<div class="row"><h2>Garment types</h2><button class="b pri" data-act="garAdd">+ Add</button></div><p class="mut">Stitching rate, measurement fields and standard size charts used when taking orders.</p>`+
- (db.garments.map(g=>`<div class="li" data-act="garEdit" data-id="${g.id}"><div><b>${esc(g.name)}</b> <span class="badge Open">${esc(g.cat)}</span><small>Stitching \u20B9${n2(g.rate)} / pc \u00B7 ${Object.keys(g.sizes||{}).length} sizes \u00B7 ${esc(g.unit)}</small><small>${esc(g.fields.map(f=>f.l+(f.req?'*':'')).join(', '))}</small></div></div>`).join('')||'<p class="mut">No garments yet</p>');
+ (db.garments.map(g=>`<div class="li" data-act="garEdit" data-id="${g.id}"><div><b>${esc(g.name)}</b>${g._cat?' <span class="tg">Shared</span>':''} <span class="badge Open">${esc(g.cat)}</span><small>Stitching \u20B9${n2(g.rate)} / pc \u00B7 ${Object.keys(g.sizes||{}).length} sizes \u00B7 ${esc(g.unit)}</small><small>${esc(g.fields.map(f=>f.l+(f.req?'*':'')).join(', '))}</small></div></div>`).join('')||'<p class="mut">No garments yet</p>');
 };
 const garModal=id=>{
  const g=db.garments.find(x=>x.id===id)||{cat:'Top',rate:0,unit:'in',fields:[],sizes:{}};
@@ -208,7 +208,7 @@ const garModal=id=>{
  <div class="bar" style="margin-top:12px"><button class="b pri" data-act="garSave" data-id="${id||''}">Save</button><button class="b" data-act="close">Cancel</button>${id?`<button class="b del" data-act="garDel" data-id="${id}">Delete</button>`:''}</div>`);
 };
 A.garAdd=()=>garModal('');
-A.garEdit=id=>garModal(id);
+A.garEdit=id=>{if(roCat(db.garments,id))return;garModal(id)};
 A.garSave=id=>{
  const g={id:id||uid(),name:gv('g_name'),cat:$('#g_cat').value,rate:+$('#g_rate').value||0,unit:$('#g_unit').value,fields:parseFields($('#g_fields').value),sizes:parseSizes($('#g_sizes').value)};
  if(!g.name)return toast('Garment name required',1);
@@ -221,7 +221,7 @@ A.garDel=id=>{if(confirm('Delete this garment type? Existing orders keep their m
 /* ---------- Fabric inventory ---------- */
 R.fabrics=()=>{
  app.innerHTML=`<div class="row"><h2>Fabric inventory</h2><button class="b pri" data-act="fabAdd">+ Add</button></div><p class="mut">Roll stock in metres. Orders using shop fabric reduce the stock automatically.</p><input id="q" class="search" placeholder="Search name, code or colour"><div id="lst"></div>`;
- const fill=()=>{const q=$('#q').value.toLowerCase();$('#lst').innerHTML=db.fabrics.filter(f=>(f.name+f.code+(f.color||'')).toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name)).map(f=>`<div class="li" data-act="fabEdit" data-id="${f.id}"><div style="display:flex;gap:10px;align-items:center"><span class="sw" style="background:${esc(f.swatch||'#cccccc')}"></span><div><b>${esc(f.name)}</b><small>${esc(f.code)} \u00B7 ${esc(f.cat||'')}${f.color?' \u00B7 '+esc(f.color):''}</small><small>${esc(f.comp||'')}</small></div></div><div class="r"><b style="color:${(+f.stock||0)>0?'#15803d':'#b91c1c'}">${+(+f.stock||0).toFixed(2)} m</b><small>\u20B9${n2(f.price)}/m</small></div></div>`).join('')||'<p class="mut">No fabrics yet</p>'};
+ const fill=()=>{const q=$('#q').value.toLowerCase();$('#lst').innerHTML=db.fabrics.filter(f=>(f.name+f.code+(f.color||'')).toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name)).map(f=>`<div class="li" data-act="fabEdit" data-id="${f.id}"><div style="display:flex;gap:10px;align-items:center"><span class="sw" style="background:${esc(f.swatch||'#cccccc')}"></span><div><b>${esc(f.name)}</b>${f._cat?' <span class="tg">Shared</span>':''}<small>${esc(f.code)} \u00B7 ${esc(f.cat||'')}${f.color?' \u00B7 '+esc(f.color):''}</small><small>${esc(f.comp||'')}</small></div></div><div class="r"><b style="color:${(+f.stock||0)>0?'#15803d':'#b91c1c'}">${+(+f.stock||0).toFixed(2)} m</b><small>\u20B9${n2(f.price)}/m</small></div></div>`).join('')||'<p class="mut">No fabrics yet</p>'};
  $('#q').oninput=fill;fill();
 };
 const fabModal=id=>{
@@ -236,7 +236,9 @@ const fabModal=id=>{
  <div class="bar" style="margin-top:12px"><button class="b pri" data-act="fabSave" data-id="${id||''}">Save</button><button class="b" data-act="close">Cancel</button>${id?`<button class="b del" data-act="fabDel" data-id="${id}">Delete</button>`:''}</div>`);
 };
 A.fabAdd=()=>fabModal('');
-A.fabEdit=id=>fabModal(id);
+A.fabEdit=id=>{const f=db.fabrics.find(x=>x.id===id);if(f&&f._cat)return stockModal(f);fabModal(id)};
+const stockModal=f=>modal(`<h3>${esc(f.name)}</h3><p class="mut">Shared by admin. You can only set your own stock.</p><label>Stock (metres)<input id="f_stock" type="number" inputmode="decimal" value="${f.stock!=null?f.stock:''}"></label><div class="bar" style="margin-top:12px"><button class="b pri" data-act="fabStock" data-id="${f.id}">Save</button><button class="b" data-act="close">Cancel</button></div>`);
+A.fabStock=id=>{const f=db.fabrics.find(x=>x.id===id);if(f){f.stock=+$('#f_stock').value||0;if(save()){closeM();render()}}};
 A.fabSave=id=>{
  const f={id:id||uid(),code:gv('f_code'),cat:gv('f_cat'),name:gv('f_name'),color:gv('f_color'),swatch:$('#f_sw').value,comp:gv('f_comp'),stock:+$('#f_stock').value||0,price:+$('#f_price').value||0,notes:gv('f_notes')};
  if(!f.name||!f.code)return toast('Fabric code and name required',1);
