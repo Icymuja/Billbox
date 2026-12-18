@@ -2,18 +2,26 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ONLY these Google accounts can read or write. Edit the list, then Publish in
-    // Firebase console > Firestore Database > Rules.
-    function allowed() {
-      return request.auth != null
-        && request.auth.token.email_verified == true
-        && request.auth.token.email in [
-          'REPLACE_WITH_YOUR_GMAIL@gmail.com'
-        ];
+    // The ONLY email kept here is the admin. Everyone else is added in the app (Admin tab).
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function admin() {
+      return signedIn() && request.auth.token.email == 'REPLACE_WITH_ADMIN_GMAIL@gmail.com';
+    }
+    function member() {
+      return signedIn() && exists(/databases/$(database)/documents/ws/main/users/$(request.auth.token.email.lower()));
     }
 
-    match /ws/{ws}/{document=**} {
-      allow read, write: if allowed();
+    // list of allowed people: only the admin can change it
+    match /ws/main/users/{email} {
+      allow read: if admin() || member();
+      allow write: if admin();
+    }
+
+    // everything else in the workspace: admin and listed people
+    match /ws/main/{col}/{id} {
+      allow read, write: if (admin() || member()) && col != 'users';
     }
   }
 }

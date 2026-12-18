@@ -22,6 +22,13 @@ CL.register=async(user,first)=>{
  if(first){data.revoked=false;data.added=Date.now()}
  await CL.race(FS.setDocument({reference:CL.path('devices',CL.devId()),data,merge:true}));
 };
+/* The admin is whoever Firestore rules allow to write the users list; no admin email is kept in the app */
+CL.isAdmin=()=>{const a=CL.auth();return !!(a&&a.admin)};
+CL.probeAdmin=async u=>{
+ const FS=CL.plug('FirebaseFirestore'),e=String(u.email).toLowerCase();
+ try{await CL.race(FS.setDocument({reference:CL.path('users',e),data:{email:e,name:u.displayName||u.name||'',role:'admin',at:Date.now()},merge:true}),12000);return true}
+ catch(x){return false}
+};
 CL.signIn=async()=>{
  if(CL.busy)return;CL.busy=true;CL.err='';CL.draw();
  const AU=CL.plug('FirebaseAuthentication');
@@ -36,7 +43,7 @@ CL.signIn=async()=>{
    try{await AU.signOut()}catch(x){}
    throw CL.denied(e)?new Error('This Google account is not allowed. Ask the owner to add it.'):e;
   }
-  CL.setAuth({email:u.email,name:u.displayName||'',uid:u.uid,at:Date.now()});
+  CL.setAuth({email:u.email,name:u.displayName||'',uid:u.uid,at:Date.now(),admin:await CL.probeAdmin(u)});
  }catch(e){
   if(!/cancel/i.test(CL.msg(e)))CL.err=CL.msg(e);
  }
@@ -59,6 +66,7 @@ CL.check=async()=>{
    CL.setAuth(null);CL.err='This phone was removed from the account. Sign in again to continue.';CL.draw();return;
   }
   await CL.register(a,!d);
+  if(a.admin===undefined){a.admin=await CL.probeAdmin(a);CL.setAuth(a);drawNav()}
  }catch(e){
   if(CL.denied(e)){CL.setAuth(null);CL.err='This account is no longer allowed.';CL.draw()}
  }
@@ -107,6 +115,44 @@ window.cloudCard=()=>{
   <div id="devs">${CL.list===null?'<p class="mut">Loading phones\u2026</p>':rows||'<p class="mut">No phones listed.</p>'}</div>
   ${CL.err&&CL.list&&!CL.list.length?`<div class="gerr">${esc(CL.err)}</div>`:''}
   <div class="bar" style="margin-top:8px"><button class="b" data-act="clRef">Refresh</button><button class="b del" data-act="clOut">Sign out</button></div></div>${typeof SY!=='undefined'?SY.card():''}`;
+};
+
+/* ---- Admin tab: the admin adds / removes the Gmail accounts that may use the app ---- */
+CL.users=null;
+CL.loadUsers=async()=>{
+ const FS=CL.plug('FirebaseFirestore');if(!FS||!CL.isAdmin())return;
+ try{const r=await CL.race(FS.getCollection({reference:CL.path('users')}),12000);CL.users=r.snapshots.map(s=>({id:s.id,...s.data}))}
+ catch(e){CL.users=[];CL.uerr=CL.msg(e)}
+ if((location.hash.slice(2)||'dash')==='admin')render();
+};
+R.admin=()=>{
+ if(!CL.isAdmin()){go('#/dash');return}
+ if(CL.users===null)setTimeout(CL.loadUsers,50);
+ const me=String((CL.auth()||{}).email||'').toLowerCase();
+ const rows=(CL.users||[]).slice().sort((a,b)=>(a.at||0)-(b.at||0)).map(u=>`<div class="dev"><div><b>${esc(u.email||u.id)}</b>${u.id===me?' <span class="tg">Admin (you)</span>':''}<div class="mut">${esc(u.name||'')}</div></div>${u.id!==me?`<button class="b sm del" data-act="usDel" data-id="${esc(u.id)}">Remove</button>`:''}</div>`).join('');
+ app.innerHTML=`<h2>Admin</h2><div class="card"><h3>People who can use this app</h3>
+  ${CL.users===null?'<p class="mut">Loading\u2026</p>':rows||'<p class="mut">No one added yet.</p>'}
+  ${CL.uerr?`<div class="gerr">${esc(CL.uerr)}</div>`:''}</div>
+  <div class="card"><h3>Add a person</h3><p class="mut">Type their exact Gmail address. They can then sign in on their phone.</p>
+  <div class="g"><label class="w2">Gmail address<input id="u_e" type="email" autocapitalize="off" autocomplete="off"></label><label class="w2">Name (optional)<input id="u_n"></label></div>
+  <button class="b pri" data-act="usAdd" style="margin-top:8px">Add person</button></div>`;
+};
+A.usAdd=async()=>{
+ const e=gv('u_e').toLowerCase(),n=gv('u_n'),FS=CL.plug('FirebaseFirestore');
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return toast('Enter a valid Gmail address',1);
+ if(!CL.online())return toast('Internet needed',1);
+ try{await CL.race(FS.setDocument({reference:CL.path('users',e),data:{email:e,name:n,role:'user',at:Date.now()}}),12000);toast(e+' added');CL.uerr='';CL.loadUsers()}
+ catch(x){toast('Failed: '+CL.msg(x),1)}
+};
+A.usDel=async id=>{
+ if(!confirm('Remove '+id+'? Their phones will be locked.'))return;
+ const FS=CL.plug('FirebaseFirestore');
+ try{
+  await CL.race(FS.deleteDocument({reference:CL.path('users',id)}),12000);
+  const r=await CL.race(FS.getCollection({reference:CL.path('devices')}),12000);
+  for(const s of r.snapshots)if(String((s.data||{}).email||'').toLowerCase()===id)await FS.updateDocument({reference:s.path,data:{revoked:true,revokedAt:Date.now()}});
+  toast('Removed');CL.loadUsers();
+ }catch(x){toast('Failed: '+CL.msg(x),1)}
 };
 
 /* start-up and resume */
