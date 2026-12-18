@@ -24,6 +24,10 @@ jobs:
       - name: Create Android project
         run: |
           npx cap add android
+          # Firebase / Google sign-in: public config file + enable the Google provider in the plugin
+          test -f firebase/google-services.json || { echo "::error::firebase/google-services.json missing"; exit 1; }
+          cp firebase/google-services.json android/app/google-services.json
+          sed -i 's/^ext {/ext {\n    rgcfaIncludeGoogle = true/' android/variables.gradle
           npx cap sync android
           VC=${{ github.run_number }}
           VN=$(node -p "require('./package.json').version").$VC

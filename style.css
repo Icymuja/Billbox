@@ -220,3 +220,13 @@ details.more[open]>summary{margin-bottom:12px}
 .tg{font-size:15px;font-weight:600}.tg input{width:22px;min-height:22px;height:22px}
 .pc select{min-height:44px}
 .mg3 input{text-align:center;font-weight:700;font-size:18px}
+
+/* ===== sign-in gate + devices ===== */
+#gate{display:none}
+#gate.on{display:flex;position:fixed;inset:0;z-index:200;background:var(--bg,#f6f7fb);align-items:center;justify-content:center;padding:24px}
+body.locked #nav{display:none}
+.gbox{max-width:360px;width:100%;text-align:center;display:flex;flex-direction:column;gap:14px}
+.gbox h1{margin:0;font-size:28px}.glogo{font-size:54px}
+.gerr{background:#fee2e2;color:#991b1b;border-radius:10px;padding:10px 12px;font-size:14px;text-align:left}
+.dev{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #e5e7eb}
+.dev.gone{opacity:.55}.dev .warn{color:#b45309;font-size:13px}

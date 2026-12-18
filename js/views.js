@@ -319,11 +319,12 @@ R.settings=()=>{
  <div class="card"><h3>Numbering</h3><p class="mut">Each document type has its own series: GST invoices and non-GST bills never share numbers. Numbers are assigned on first save, in order, with no gaps. Documents can be voided, never deleted.</p>
   ${TKEYS.map(t=>`<div class="g" style="grid-template-columns:1.3fr 1fr .8fr;margin-bottom:8px"><label>${TYPES[t].n} prefix<input id="n_p_${t}" value="${esc(S[t].prefix)}"></label><label>Next no.<input id="n_n_${t}" type="number" value="${S[t].next}"></label><label>Digits<input id="n_d_${t}" type="number" min="1" max="8" value="${S[t].pad}"></label></div>`).join('')}</div>
  <button class="b pri" data-act="setSave">Save settings</button>
+ ${window.cloudCard?cloudCard():''}
  <div class="card" style="margin-top:12px"><h3>Share this app</h3><p class="mut">Other phones can only open the app from an online (https) link. Host the app once (see HOSTING.txt), paste the link here, then share the link or QR code. Each phone keeps its own data.</p>
   ${f('s_url','App link',b.appUrl||'',1)}
   <div class="bar" style="margin-top:8px"><button class="b pri" data-act="shareApp">Share link</button><button class="b" data-act="showQr">Show QR</button></div><div id="qr"></div></div>
  <div class="card"><h3>Backup &amp; move data</h3><p class="mut">Data is stored on this device only. Export regularly, or share the backup file to move your data to another phone.</p><div class="bar"><button class="b" data-act="export">Export backup</button><button class="b" data-act="shareBackup">Share backup</button><label class="b" style="flex-direction:row;color:inherit;font-size:inherit">Import backup<input type="file" accept=".json,application/json" data-chg="import" hidden></label></div></div>
- <p class="mut">Billbook v${APPV} \u00B7 data v${VER}</p>`;
+ <p class="mut">TailorBill v${APPV} \u00B7 data v${VER}</p>`;
 };
 A.setSave=()=>{
  const ns={};

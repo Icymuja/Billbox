@@ -1,6 +1,16 @@
 {
- "appId": "com.mujahid.tailorbill",
- "appName": "TailorBill",
- "webDir": "www",
- "android": { "allowMixedContent": false }
+  "appId": "com.mujahid.tailorbill",
+  "appName": "TailorBill",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": false,
+      "providers": [
+        "google.com"
+      ]
+    }
+  }
 }

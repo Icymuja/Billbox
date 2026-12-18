@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ONLY these Google accounts can read or write. Edit the list, then Publish in
+    // Firebase console > Firestore Database > Rules.
+    function allowed() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          'REPLACE_WITH_YOUR_GMAIL@gmail.com'
+        ];
+    }
+
+    match /ws/{ws}/{document=**} {
+      allow read, write: if allowed();
+    }
+  }
+}

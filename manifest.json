@@ -1,7 +1,7 @@
 {
   "id": "billbook",
-  "name": "Billbook",
-  "short_name": "Billbook",
+  "name": "TailorBill",
+  "short_name": "TailorBill",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

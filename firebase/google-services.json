@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "1014741159185",
+    "project_id": "tailorbill-e959a",
+    "storage_bucket": "tailorbill-e959a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1014741159185:android:d05ee6755ed0c27dc090b0",
+        "android_client_info": {
+          "package_name": "com.mujahid.tailorbill"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1014741159185-1ang9mao64ue2st7m85h5k9ncn1mrrp4.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mujahid.tailorbill",
+            "certificate_hash": "0792bd495121190188a16169dd8508ea64169844"
+          }
+        },
+        {
+          "client_id": "1014741159185-8eco87uus918i8cfam226a7eagdcvii4.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyALV_ZtKbx-j2VPTlQjmqMEpkdgVW5BSt8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1014741159185-8eco87uus918i8cfam226a7eagdcvii4.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
