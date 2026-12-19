@@ -281,6 +281,41 @@ A.setOrders=()=>{
  if(save())toast('Order settings saved');
 };
 
+/* ---------- Import a customer from the phone's contacts (includes Google contacts synced to the phone) ---------- */
+const CT={can:()=>!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&Capacitor.Plugins&&Capacitor.Plugins.Contacts)};
+CT.pick=async()=>{
+ try{
+  const r=await Capacitor.Plugins.Contacts.pickContact({projection:{name:true,organization:true,phones:true,emails:true,postalAddresses:true}});
+  const c=r&&r.contact;if(!c)return null;
+  const ph=(c.phones||[]).slice().sort((a,b)=>(b.isPrimary?1:0)-(a.isPrimary?1:0))[0],em=(c.emails||[])[0],ad=(c.postalAddresses||[])[0],n=c.name||{};
+  return{
+   name:n.display||[n.given,n.middle,n.family].filter(Boolean).join(' '),
+   company:(c.organization&&c.organization.company)||'',
+   phone:String((ph&&ph.number)||'').replace(/[^\d+]/g,''),
+   email:(em&&em.address)||'',
+   addr:ad?[ad.street,ad.neighborhood,ad.city,ad.region,ad.postcode].filter(Boolean).join(', '):''
+  };
+ }catch(e){
+  const m=String((e&&e.message)||e||'');
+  if(/denied|permission/i.test(m))toast('Allow Contacts permission to import a contact',1);
+  else if(!/cancel|no contact|not found/i.test(m))toast('Could not read contact: '+m.slice(0,80),1);
+  return null;
+ }
+};
+A.ctFill=async()=>{
+ const c=await CT.pick();if(!c)return;
+ const set=(id,v)=>{if(v&&$('#'+id))$('#'+id).value=v};
+ set('c_name',c.name);set('c_company',c.company);set('c_phone',c.phone);set('c_email',c.email);set('c_addr',c.addr);
+ toast('Contact added - check and save');
+};
+A.ctOrder=async()=>{
+ const c=await CT.pick();if(!c||!ed)return;
+ ed.cu=Object.assign({},ed.cu,{name:c.name||(ed.cu||{}).name||'',phone:c.phone||(ed.cu||{}).phone||''});
+ const nm=document.querySelector('[data-cf=name]'),ph=document.querySelector('[data-cf=phone]');
+ if(nm)nm.value=ed.cu.name;if(ph)ph.value=ed.cu.phone;
+ toast('Contact added - check the name');
+};
+
 /* keep the live status fresh */
 window.addEventListener('online',()=>{if(routeOf()==='dash')softRender()});
 window.addEventListener('offline',()=>{if(routeOf()==='dash')softRender()});

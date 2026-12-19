@@ -1,6 +1,6 @@
 {
   "name": "tailorbill",
-  "version": "3.8.0",
+  "version": "3.9.0",
   "private": true,
   "description": "TailorBill - invoicing, quotation and tailoring orders",
   "dependencies": {
@@ -9,6 +9,7 @@
     "@capacitor/core": "^6.2.0",
     "@capacitor/filesystem": "^6.0.0",
     "@capacitor/share": "^6.0.0",
+    "@capacitor-community/contacts": "6.1.1",
     "@capacitor-firebase/authentication": "^6.3.1",
     "@capacitor-firebase/firestore": "^6.3.1",
     "firebase": "^11.0.0"

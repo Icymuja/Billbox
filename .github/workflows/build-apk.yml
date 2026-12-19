@@ -16,7 +16,12 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - name: Install
-        run: npm install
+        run: |
+          npm install
+          # Contacts: read-only (drop the plugin's WRITE_CONTACTS request)
+          CJ=node_modules/@capacitor-community/contacts/android/src/main/java/getcapacitor/community/contacts/ContactsPlugin.java
+          sed -i 's/, Manifest.permission.WRITE_CONTACTS//' "$CJ"
+          ! grep -q WRITE_CONTACTS "$CJ" || { echo "::error::WRITE_CONTACTS still present"; exit 1; }
       - name: Collect web files
         run: |
           rm -rf www && mkdir www
@@ -27,6 +32,8 @@ jobs:
           # Firebase / Google sign-in: public config file + enable the Google provider in the plugin
           test -f firebase/google-services.json || { echo "::error::firebase/google-services.json missing"; exit 1; }
           cp firebase/google-services.json android/app/google-services.json
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.READ_CONTACTS" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          grep -q READ_CONTACTS android/app/src/main/AndroidManifest.xml
           sed -i 's/^ext {/ext {\n    rgcfaIncludeGoogle = true/' android/variables.gradle
           npx cap sync android
           VC=${{ github.run_number }}

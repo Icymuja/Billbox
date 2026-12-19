@@ -46,6 +46,7 @@ const ordEditor=()=>{
   <label>Target delivery<input type="date" data-f="due" value="${esc(ed.due)}"></label>
   <label class="w2">Reference<input data-f="ref" value="${esc(ed.ref)}"></label>`:`
   <label class="w2">Saved customer (optional)<select data-chg="pickClient"><option value="">\u2014 New / walk-in \u2014</option>${clients}</select></label>
+  ${CT.can()?'<div class="w2"><button class="b sm" data-act="ctOrder">\uD83D\uDCC7 Import from phone contacts</button></div>':''}
   <label class="w2">Customer name *<input data-cf="name" value="${esc(cu.name)}" autocomplete="off" placeholder="Enter customer name\u2026"></label>
   <label>Mobile<input type="tel" data-cf="phone" value="${esc(cu.phone)}" placeholder="optional"></label>
   <label>Target delivery<input type="date" data-f="due" value="${esc(ed.due)}"></label>

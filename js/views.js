@@ -214,7 +214,7 @@ R.clients=()=>{
 let pick=false;
 const clientModal=(id,p)=>{
  pick=!!p;const c=db.clients.find(x=>x.id===id)||{};
- modal(`<h3>${id?'Edit':'New'} customer / client / vendor</h3><div class="g" style="margin-top:10px">
+ modal(`<h3>${id?'Edit':'New'} customer / client / vendor</h3>${CT.can()?'<button class="b" style="margin-top:10px" data-act="ctFill">\uD83D\uDCC7 Import from phone contacts</button>':''}<div class="g" style="margin-top:10px">
  <label>Name *<input id="c_name" value="${esc(c.name)}"></label><label>Company<input id="c_company" value="${esc(c.company)}"></label>
  <label>Phone<input id="c_phone" type="tel" value="${esc(c.phone)}"></label><label>GSTIN<input id="c_gstin" value="${esc(c.gstin)}"></label>
  <label>Email<input id="c_email" type="email" value="${esc(c.email)}"></label><label>State name &amp; code<input id="c_state" placeholder="KERALA - 32" value="${esc(c.state)}"></label>
