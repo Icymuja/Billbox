@@ -24,7 +24,7 @@ const softRender=()=>{
 /* which bottom tab a screen belongs to */
 const tabOf=(p,a)=>{
  if(p==='dash'||p==='notif')return 'dash';
- if(['orders','workshop','tailors','garments','fabrics'].includes(p))return 'orders';
+ if(['orders','workshop','tailors','garments','fabrics','assign'].includes(p))return 'orders';
  if(['billing','clients','products','terms','expenses','money'].includes(p))return 'billing';
  if(p==='reports'||p==='admin')return p;
  if(p==='settings'||p==='set'||p==='update')return 'settings';
@@ -53,6 +53,7 @@ NT.items=()=>{
   if(d.trial&&d.trial>=t0&&d.trial<=t1)add('tr:'+d.id+':'+d.trial,'in','\uD83D\uDC54','Trial '+(d.trial===t0?'today':'tomorrow')+': '+d.no,who(d),h);
   if(READY.includes(d.stage))add('rd:'+d.id+':'+d.stage,'in','\u2705','Ready to deliver: '+d.no,who(d),h);
  });
+ if(typeof labOn==='function'&&labOn()){const n=db.asg.filter(a=>a.st==='D'&&(find(a.doc)||{}).status==='Open').length;if(n)add('ck:'+n,'in','\u2705',n+' completed assignment(s) to check','Verify the work','#/assign/chk')}
  const un=oo.reduce((s,d)=>s+(d.mlines||[]).filter(l=>!l.tl&&(+l.dv||0)<(+l.q||1)).length,0);
  if(un)add('un:'+un,'wa','\uD83D\uDC77',un+' piece(s) not given to a tailor','Open the workshop to assign them','#/workshop');
  live.filter(d=>isInv(d.type)).forEach(d=>{
@@ -172,7 +173,7 @@ const ohFill=()=>{
 };
 const flRow=(items,cur,act,cnt)=>`<div class="fl">${items.map(([k,t])=>`<button class="${k===cur?'on':''}" data-act="${act}" data-id="${k}">${t}${cnt?` <em>${cnt(k)}</em>`:''}</button>`).join('')}</div>`;
 R.orders=()=>{
- const MG=[['workshop','\uD83D\uDC77','Workshop board','Assign, cutting sheet, slips'],['tailors','\uD83E\uDDF5','Tailors','Add and manage tailors'],['garments','\uD83D\uDC54','Garment types','Rates and size charts'],['fabrics','\uD83E\uDDF6','Fabrics','Stock in metres'],['products','\uD83D\uDCE6','Items & products','Everything you can bill'],['clients','\uD83D\uDC65','Customers','Retail and bulk clients'],['set/orders','\u2699\uFE0F','Order settings','Defaults and numbering']];
+ const MG=[['workshop','\uD83D\uDC77','Workshop board','Assign, cutting sheet, slips'],...(typeof labOn==='function'&&labOn()?[['assign','\uD83D\uDCCB','Assignments','Assign work, check and verify'],['tailors','\uD83E\uDDF5','Labour','People, roles and rates']]:[['tailors','\uD83E\uDDF5','Tailors','Add and manage tailors']]),['garments','\uD83D\uDC54','Garment types','Rates and size charts'],['fabrics','\uD83E\uDDF6','Fabrics','Stock in metres'],['products','\uD83D\uDCE6','Items & products','Everything you can bill'],['clients','\uD83D\uDC65','Customers','Retail and bulk clients'],['set/orders','\u2699\uFE0F','Order settings','Defaults and numbering']];
  app.innerHTML=`<h2>Orders</h2>
  <div class="acts two"><div class="act c1" data-act="new" data-id="OD"><span>\u2702\uFE0F</span><div><b>Retail Order</b><small>One customer</small></div></div><div class="act c2" data-act="new" data-id="UO"><span>\uD83C\uDFE2</span><div><b>Bulk Order</b><small>Client with many staff</small></div></div></div>
  ${flRow([['open','In progress'],['soon','Due in 7 days'],['ready','Ready'],['done','Delivered'],['all','All']],OH.st,'ohSt',k=>db.docs.filter(d=>ohOk(d,k,OH.ty,'')).length)}

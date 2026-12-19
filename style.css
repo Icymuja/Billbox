@@ -286,3 +286,6 @@ body.locked #nav{display:none}
 
 /* 3.11 payments + expenses */
 .pr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--bd)}.pr b{display:block}.wn{color:var(--wa);font-weight:600}.sum.two{grid-template-columns:repeat(2,1fr)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{background:var(--pl);border-radius:999px;padding:4px 10px;font-size:13px;display:inline-flex;gap:8px;align-items:center}.chip b{cursor:pointer;color:var(--mu);padding:0 2px}
+.ac{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.ac span{font-size:12px;padding:2px 8px;border-radius:999px;background:#f1f5f9}.ac .D{background:#fef3c7}.ac .V{background:#dcfce7}
+.asr{padding:10px 0;border-top:1px solid var(--bd)}.card>.asr:first-of-type{border-top:0}

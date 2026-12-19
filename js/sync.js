@@ -12,6 +12,8 @@ CL.devId=()=>{let d='';try{d=localStorage.getItem(CL.DK)||''}catch(e){}if(!d){d=
 CL.devName=()=>{const m=/Android [\d.]+; ([^)]+)\)/.exec(navigator.userAgent||'');return 'Android '+(m?m[1].replace(/ Build.*/,'').trim():'phone')};
 CL.mail=()=>{const a=CL.ctx||CL.auth();return a?String(a.email).toLowerCase():''};
 CL.isAdmin=()=>{const a=CL.auth();return !!(a&&a.admin)};
+/* labour management: admin always; others only when the admin switched it on for their account */
+CL.labOn=()=>{const a=CL.auth();return a?!!(a.admin||a.lab):!CLOUD.on};
 CL.base=()=>{const a=CL.ctx||CL.auth();return a&&!a.admin?'accts/'+String(a.email).toLowerCase():'ws/'+CLOUD.ws};
 CL.path=(c,id)=>CL.base()+'/'+c+(id?'/'+id:'');
 CL.denied=e=>/permission|denied|insufficient/i.test(String((e&&(e.message||e.code))||e||''));
@@ -77,7 +79,7 @@ CL.signIn=async mode=>{
    throw CL.denied(e)?new Error('Access denied. Ask the admin.'):e;
   }
   if(typeof SY!=='undefined')SY.owner(email);
-  CL.setAuth({email,name:u.displayName||'',uid:u.uid,at:Date.now(),admin,exp:ac?ac.exp:0,status:ac?ac.status:'admin'});
+  CL.setAuth({email,name:u.displayName||'',uid:u.uid,at:Date.now(),admin,exp:ac?ac.exp:0,status:ac?ac.status:'admin',lab:ac?!!ac.lab:true});
   const pr=CL.prof||{};if(mode==='up'&&pr.biz&&!db.biz.name){db.biz.name=pr.biz;db.biz.phone=db.biz.phone||pr.phone||'';save()}
  }catch(e){
   if(!/cancel/i.test(CL.msg(e)))CL.err=CL.msg(e);
@@ -102,7 +104,7 @@ CL.check=async()=>{
   if(!a.admin){
    const ac=await CL.getAcct(CL.mail());
    if(!CL.okAcct(ac))return CL.lock(CL.why(ac)+' Ask the admin to activate your account.');
-   if(ac.exp!==a.exp||ac.status!==a.status){a.exp=ac.exp;a.status=ac.status;CL.setAuth(a);if(typeof SY!=='undefined')SY.ui()}
+   if(ac.exp!==a.exp||ac.status!==a.status||!!ac.lab!==!!a.lab){const lc=!!ac.lab!==!!a.lab;a.exp=ac.exp;a.status=ac.status;a.lab=!!ac.lab;CL.setAuth(a);if(typeof SY!=='undefined')SY.ui();if(lc)try{render()}catch(e){}}
   }
   const r=await CL.race(FS.getDocument({reference:CL.path('devices',CL.devId())}),12000);
   const d=r&&r.snapshot&&r.snapshot.data;
@@ -218,7 +220,7 @@ R.admin=()=>{
   const line=a.status==='revoked'?'Stopped':a.exp>now?CL.left(a.exp)+' day(s) left \u00B7 ends '+CL.D(a.exp):'Ended '+CL.D(a.exp);
   return `<div class="acct"><div><b>${esc(a.email||a.id)}</b> <span class="bdg ${bd[1]}">${bd[0]}</span><div class="mut">${esc([a.name,a.biz,a.phone].filter(Boolean).join(' \u00B7 '))}${a.name||a.biz||a.phone?' \u00B7 ':''}${line}</div></div>
    <div class="dr2">${durSel('x'+i)}</div>
-   <div class="bar"><button class="b sm pri" data-act="acSet" data-id="${esc(a.id)}" data-x="x${i}">Activate</button>${a.status!=='revoked'?`<button class="b sm del" data-act="acRev" data-id="${esc(a.id)}">Revoke</button>`:''}<button class="b sm" data-act="acPh" data-id="${esc(a.id)}">Reset phones</button></div></div>`}).join('');
+   <div class="bar"><button class="b sm pri" data-act="acSet" data-id="${esc(a.id)}" data-x="x${i}">Activate</button>${a.status!=='revoked'?`<button class="b sm del" data-act="acRev" data-id="${esc(a.id)}">Revoke</button>`:''}<button class="b sm${a.lab?' pri':''}" data-act="acLab" data-id="${esc(a.id)}">Labour: ${a.lab?'ON':'OFF'}</button><button class="b sm" data-act="acPh" data-id="${esc(a.id)}">Reset phones</button></div></div>`}).join('');
  app.innerHTML=`<h2>Admin</h2>
   <div class="card"><h3>Accounts</h3><p class="mut">New sign-ups get ${CLOUD.trialDays} days free. When time ends or you revoke, the account is locked. Activate again any time.</p>
   ${CL.acs===null?'<p class="mut">Loading\u2026</p>':rows||'<p class="mut">No accounts yet.</p>'}
@@ -246,6 +248,7 @@ A.acSet=(id,b)=>{
  const exp=durGet(b.dataset.x);if(!exp)return toast('Choose a custom date in the future',1);
  CL.acWrite(id,{status:'active',exp,by:'admin'},id+' active until '+CL.D(exp));
 };
+A.acLab=id=>{const a=(CL.acs||[]).find(x=>x.id===id),on=!(a&&a.lab);CL.acWrite(id,{lab:on,by:'admin'},'Labour management '+(on?'ON':'OFF')+' for '+id)};
 A.acRev=id=>{if(confirm('Revoke '+id+'? They are locked at once.'))CL.acWrite(id,{status:'revoked',by:'admin'},id+' revoked')};
 A.acPh=async id=>{
  if(!confirm('Remove all phones of '+id+'? They must sign in again.'))return;

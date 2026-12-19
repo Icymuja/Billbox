@@ -4,7 +4,7 @@
    Load order: core, docs, views, orders, reports, app
    Upgrade path: bump VER, add MIG[oldVer]=db=>{...}; bump the cache name in sw.js.
    ===================================================================== */
-const KEY='invapp_db',VER=5,APPV='3.11';
+const KEY='invapp_db',VER=6,APPV='3.12';
 const $=(s,r=document)=>r.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -55,7 +55,7 @@ const seedGarments=()=>{
 const MF='Length, Chest, Waist, Hip, Shoulder, Sleeve, Neck, Thigh, Bottom'; /* fallback fields for custom garments */
 
 /* ---------- Data store ---------- */
-const DEF=()=>({v:VER,biz:{gstLabel:'GSTIN',defTpl:'1',accent:'#4f46e5',mfields:MF},seq:{},clients:[],products:[],terms:[],garments:seedGarments(),fabrics:[],tailors:[],docs:[],exps:[]});
+const DEF=()=>({v:VER,biz:{gstLabel:'GSTIN',defTpl:'1',accent:'#4f46e5',mfields:MF},seq:{},clients:[],products:[],terms:[],garments:seedGarments(),fabrics:[],tailors:[],docs:[],exps:[],asg:[]});
 const MIG={}; /* MIG[n]=fn(db): upgrade schema n -> n+1 */
 MIG[1]=d=>{
  const b=d.biz=d.biz||{};
@@ -76,6 +76,7 @@ MIG[4]=d=>{ /* v5: payment history on orders (adv stays as their total), expense
  d.exps=d.exps||[];
  (d.docs||[]).forEach(x=>{if(x.type==='OD'||x.type==='UO'){x.pays=x.pays||[];if(!x.pays.length&&+x.adv>0)x.pays=[{id:'p'+x.id,date:x.date||'',amt:+x.adv,mode:'Cash',note:'Advance'}]}});
 };
+MIG[5]=d=>{d.asg=d.asg||[]}; /* v6: labour assignments */
 /* starter products for a tailoring shop (rates left empty; edit or delete freely) */
 const SEEDP=[['Buttons (set)','','Set',18],['Zip','','Pcs',18],['Lining cloth','','Mtr',18],['Interlining / fusing','','Mtr',18],['Thread reel','','Nos',18],['Hook & eye','','Set',18],['Elastic','','Mtr',18],['Shoulder pad','','Pair',18],['Label / tag','','Nos',18],['Packing (cover & hanger)','','Nos',18],['Alteration charge','9988','Job',5],['Embroidery / logo work','9988','Pcs',5]];
 const norm=d=>{

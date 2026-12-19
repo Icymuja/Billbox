@@ -148,6 +148,7 @@ R.view=id=>{
  ${links?`<small style="margin-bottom:10px">${esc(links)}</small>`:''}
  <div class="big">
   <button class="b pri" data-act="sharePdf" data-id="${id}">\uD83D\uDCE4 Share PDF</button>
+  ${od&&v&&labOn()?`<button class="b" data-act="asgOrd" data-id="${id}">\uD83D\uDC77 Assign work</button>`:''}
   ${od&&v?`<button class="b pri2" data-act="slipShare" data-id="${id}">\uD83D\uDCCF Send slip to tailor</button>`:''}
   ${canDl?`<button class="b" data-act="toDN" data-id="${id}">\uD83D\uDE9A Deliver items</button>`:''}
   ${v&&(isInv(t)?s!=='Paid':od&&bal(d)>0.005)?`<button class="b" data-act="pay" data-id="${id}">\uD83D\uDCB0 Receive money</button>`:''}
