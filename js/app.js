@@ -89,5 +89,26 @@ function render(){
  R[p](a);scrollTo(0,0);
 }
 window.addEventListener('hashchange',render);
+
+/* ---------- Android back button: close a popup, step back through pages, leave only from Home ---------- */
+const BK={stack:[],skip:0,last:0};
+const curH=()=>location.hash||'#/dash';
+BK.stack.push(curH());
+window.addEventListener('hashchange',()=>{
+ if(BK.skip){BK.skip=0;return}
+ const h=curH();if(BK.stack[BK.stack.length-1]!==h)BK.stack.push(h);
+ if(BK.stack.length>60)BK.stack.shift();
+});
+BK.to=h=>{if(h!==curH())BK.skip=1;location.hash=h};
+BK.exit=()=>{const AP=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;if(AP&&AP.exitApp)AP.exitApp()};
+BK.back=()=>{
+ const m=$('#modal');if(m&&m.classList.contains('on')){closeM();return}
+ const g=$('#gate');if(g&&g.innerHTML.trim())return BK.exit();      /* sign-in screen */
+ if(BK.stack.length>1){BK.stack.pop();BK.to(BK.stack[BK.stack.length-1]);return}
+ if(routeOf()!=='dash'){BK.stack=['#/dash'];BK.to('#/dash');return}
+ if(Date.now()-BK.last<2200)return BK.exit();
+ BK.last=Date.now();toast('Press back again to exit');
+};
+{const AP=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;if(AP&&AP.addListener)AP.addListener('backButton',BK.back)}
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
