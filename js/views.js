@@ -123,6 +123,7 @@ A.saveDoc=async()=>{
  const old=find(ed.id),d=clone(ed);
  if(isOrd(t)&&!orderStock(d,old))return;
  if(old)unapply(old);
+ payFix(d,old);
  if(!old){
   if(t==='INV'&&SY_off())return toast('GST bills need internet, so the bill number is correct',1);
   assignNo(d);
@@ -149,10 +150,11 @@ R.view=id=>{
   <button class="b pri" data-act="sharePdf" data-id="${id}">\uD83D\uDCE4 Share PDF</button>
   ${od&&v?`<button class="b pri2" data-act="slipShare" data-id="${id}">\uD83D\uDCCF Send slip to tailor</button>`:''}
   ${canDl?`<button class="b" data-act="toDN" data-id="${id}">\uD83D\uDE9A Deliver items</button>`:''}
-  ${isInv(t)&&v&&s!=='Paid'?`<button class="b" data-act="pay" data-id="${id}">\uD83D\uDCB0 Receive money</button>`:''}
+  ${v&&(isInv(t)?s!=='Paid':od&&bal(d)>0.005)?`<button class="b" data-act="pay" data-id="${id}">\uD83D\uDCB0 Receive money</button>`:''}
   ${v?`<button class="b" data-act="edit" data-id="${id}">\u270F\uFE0F Edit</button>`:''}
  </div>
  ${f.tot>0&&f.done>0&&t!=='DN'?`<div class="card"><div class="row" style="margin:0"><b>Delivered</b><span>${f.done} of ${f.tot}</span></div><div class="pbar"><i style="width:${Math.round(f.done/f.tot*100)}%"></i></div></div>`:''}
+ ${payCard(d)}
  ${od&&v?`<div class="card"><div class="row" style="margin:0"><b>Work progress</b><select data-chg="setStage" data-id="${id}" style="width:auto">${sel(d.stage,STAGES[t].map(x=>[x,x]))}</select></div>${d.trial?`<small>Trial date ${fd(d.trial)}</small>`:''}</div>`:''}
  <details class="more"><summary>More options</summary>
   <div class="bar"><button class="b" data-act="savePdf" data-id="${id}">Download PDF</button><button class="b" data-act="print" data-id="${id}">Print</button><button class="b" data-act="share" data-id="${id}">Share as text</button></div>
@@ -174,7 +176,8 @@ A.share=id=>{
 };
 const mkRc=(i,a,mode)=>{const r=Object.assign(blank('RC'),{clientId:i.clientId,cu:clone(i.cu),tpl:i.tpl,amt:a,mode:mode||'Cash',inv:i.id,invNo:i.no});assignNo(r);apply(r);db.docs.push(r);return r};
 A.pay=id=>{
- const i=find(id),bal=Math.max(total(i)-(+i.paid||0),0);
+ const i=find(id);if(isOrd(i.type))return payModal(i);
+ const bal=Math.max(total(i)-(+i.paid||0),0);
  modal(`<h3>Receive money</h3><p class="mut">${esc(i.no)} \u00B7 Balance \u20B9${n2(bal)}</p><div class="g"><label>Amount (\u20B9)<input id="py_a" type="number" inputmode="decimal" value="${bal.toFixed(2)}"></label><label>Paid by<select id="py_m">${sel('Cash',MODES)}</select></label></div><div class="bar" style="margin-top:14px"><button class="b pri" data-act="payGo" data-id="${id}">Save</button><button class="b" data-act="close">Cancel</button></div>`);
 };
 A.payGo=id=>{
@@ -197,7 +200,7 @@ A.convert=id=>{
  if(t==='INV'&&SY_off())return toast('GST bills need internet, so the bill number is correct',1);
  if(!confirm(`Create ${t==='NB'?'a non-GST bill':'an invoice'} from ${q.no}?`))return;
  const n=Object.assign(clone(q),{id:uid(),type:t,date:today(),due:'',status:'Active',paid:0,from:q.no,biz:snap()});
- ['inv','mlines','dn','ord','fu','pri','rel','stage','trial','adv'].forEach(k=>delete n[k]);
+ ['inv','mlines','dn','ord','fu','pri','rel','stage','trial','adv','pays'].forEach(k=>delete n[k]);
  if(isOrd(q.type))n.paid=Math.min(+q.adv||0,calc(n).g);
  if(t==='NB')n.tax='N';
  assignNo(n);db.docs.push(n);

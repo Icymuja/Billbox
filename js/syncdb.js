@@ -4,7 +4,7 @@
    in the cloud, so two phones can never issue the same number. Offline bills are DRAFT-xxxx until
    the phone is online. GST bills (INV) are never created offline. */
 const SY={K:'invapp_sync',st:{on:0,base:{},pull:0,last:0},err:'',quiet:0,lid:null,q:Promise.resolve(),queued:0,tm:0};
-const SK={d:'docs',c:'clients',p:'products',t:'terms',g:'garments',f:'fabrics',w:'tailors'};
+const SK={d:'docs',c:'clients',p:'products',t:'terms',g:'garments',f:'fabrics',w:'tailors',x:'exps'};
 const CATK={p:1,g:1,f:1}; /* products, garments, fabrics: the admin's list is shared to every account (one way) */
 CLOUD.project='tailorbill-e959a';
 SY.load=()=>{try{const s=JSON.parse(localStorage.getItem(SY.K)||'null');if(s&&s.base)SY.st=s}catch(e){}};
@@ -98,6 +98,7 @@ SY.put=(k,o)=>{
   db.biz=Object.assign({gstLabel:'GSTIN',defTpl:'1',accent:'#4f46e5',mfields:MF},o.biz);
   TKEYS.forEach(t=>{const p=o.seq&&o.seq[t];if(p){db.seq[t].prefix=p.prefix;db.seq[t].pad=p.pad}});return;
  }
+ if(k==='d')payInit(o);
  const a=db[SK[k]],i=a.findIndex(x=>x.id===o.id);
  if(i<0)a.push(o);else a[i]=o;
  if(k==='d'&&!o.draft){const s=db.seq[o.type];if(s&&o.seq>=s.next)s.next=o.seq+1}

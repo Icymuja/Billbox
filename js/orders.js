@@ -53,7 +53,7 @@ const ordEditor=()=>{
   <label>Order date<input type="date" data-f="date" value="${esc(ed.date)}"></label>
   ${b?`<div class="w2">${b}</div>`:''}`;
  app.innerHTML=`<h2>${isNew?'New':'Edit'} ${T.n}</h2>
- <div class="card"><div class="row"><h3>1 \u00B7 ${corp?'Client':'Customer'}</h3><small style="display:inline">${isNew?esc(fmtNo(t))+' (auto)':esc(ed.no)}</small></div><div class="g">${cust}${pri}<label>Trial date (optional)<input type="date" data-f="trial" value="${esc(ed.trial)}"></label><label>Advance received (\u20B9)<input type="number" inputmode="decimal" data-f="adv" value="${ed.adv||''}"></label></div></div>
+ <div class="card"><div class="row"><h3>1 \u00B7 ${corp?'Client':'Customer'}</h3><small style="display:inline">${isNew?esc(fmtNo(t))+' (auto)':esc(ed.no)}</small></div><div class="g">${cust}${pri}<label>Trial date (optional)<input type="date" data-f="trial" value="${esc(ed.trial)}"></label>${paySum(ed)>0&&find(ed.id)?`<label>Received so far (\u20B9)<input value="${n2(paySum(ed))}" disabled><small>Add more from the order page: Receive money</small></label>`:`<label>Advance received (\u20B9)<input type="number" inputmode="decimal" data-f="adv" value="${ed.adv||''}"></label><label>Advance paid by<select data-f="advM">${sel(ed.advM||'Cash',MODES)}</select></label>`}</div></div>
  <div class="card"><div class="row"><h3>2 \u00B7 ${corp?'People & garments':'Garments & measurements'}</h3><button class="b sm pri" data-act="lineNew">${corp?'+ Add person':'+ Add garment'}</button></div><div id="its"></div><div id="tot" class="tot"></div></div>
  <div class="card"><div class="g"><label>Tax<select data-f="tax">${sel(ed.tax,[['CS','GST: CGST + SGST'],['I','GST: IGST'],['N','No GST (makes a non-GST bill)']])}</select></label><label>Design<select data-f="tpl">${sel(ed.tpl,TPL)}</select></label></div></div>
  ${notesCard()}
@@ -184,7 +184,7 @@ A.dnGo=id=>{
  pick.forEach(({r,q})=>{const o=od?d.mlines[r.i]:d.items[r.i];o.dv=(+o.dv||0)+q});
  d.dn=(d.dn||[]).concat(n.no);
  if(od&&dlvInfo(d).rem<=0){d.stage='Delivered';if(d.status==='Open')d.status='Delivered'}
- if(amt>0){if(od)d.adv=(+d.adv||0)+amt;else if(isInv(d.type))mkRc(d,amt,$('#dm_m').value)}
+ if(amt>0){if(od){payInit(d);d.pays=d.pays||[];d.pays.push({id:uid(),date:today(),amt,mode:$('#dm_m').value,note:'At delivery'});paySet(d)}else if(isInv(d.type))mkRc(d,amt,$('#dm_m').value)}
  if(save()){closeM();toast(`${n.no} created`+(amt>0?` \u00B7 \u20B9${n2(amt)} received`:''));go('#/view/'+n.id)}
 };
 

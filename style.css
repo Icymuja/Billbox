@@ -283,3 +283,6 @@ body.locked #nav{display:none}
 .bt.on{border-color:var(--p);background:var(--pl)}.bt>span{font-size:26px}.bt small{color:var(--mu)}.bt button{margin-top:8px}
 .sec small.mut{font-weight:400}
 .gbtn.alt{background:transparent;border-color:var(--p);color:var(--p);box-shadow:none}
+
+/* 3.11 payments + expenses */
+.pr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--bd)}.pr b{display:block}.wn{color:var(--wa);font-weight:600}.sum.two{grid-template-columns:repeat(2,1fr)}

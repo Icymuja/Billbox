@@ -4,7 +4,7 @@
    Load order: core, docs, views, orders, reports, app
    Upgrade path: bump VER, add MIG[oldVer]=db=>{...}; bump the cache name in sw.js.
    ===================================================================== */
-const KEY='invapp_db',VER=4,APPV='3.10';
+const KEY='invapp_db',VER=5,APPV='3.11';
 const $=(s,r=document)=>r.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -55,7 +55,7 @@ const seedGarments=()=>{
 const MF='Length, Chest, Waist, Hip, Shoulder, Sleeve, Neck, Thigh, Bottom'; /* fallback fields for custom garments */
 
 /* ---------- Data store ---------- */
-const DEF=()=>({v:VER,biz:{gstLabel:'GSTIN',defTpl:'1',accent:'#4f46e5',mfields:MF},seq:{},clients:[],products:[],terms:[],garments:seedGarments(),fabrics:[],tailors:[],docs:[]});
+const DEF=()=>({v:VER,biz:{gstLabel:'GSTIN',defTpl:'1',accent:'#4f46e5',mfields:MF},seq:{},clients:[],products:[],terms:[],garments:seedGarments(),fabrics:[],tailors:[],docs:[],exps:[]});
 const MIG={}; /* MIG[n]=fn(db): upgrade schema n -> n+1 */
 MIG[1]=d=>{
  const b=d.biz=d.biz||{};
@@ -71,6 +71,10 @@ MIG[2]=d=>{ /* v3: garment catalogue, fabric stock, order priority */
 MIG[3]=d=>{ /* v4: tailors, workflow stage, per-piece progress, advance + trial date */
  d.tailors=d.tailors||[];
  (d.docs||[]).forEach(x=>{if(x.type==='OD'||x.type==='UO'){x.stage=x.stage||(x.status==='Delivered'?'Delivered':STAGES[x.type][0]);x.trial=x.trial||'';x.adv=+x.adv||0;(x.mlines||[]).forEach(l=>{l.tl=l.tl||'';l.cut=l.cut||0;l.sti=l.sti||0})}});
+};
+MIG[4]=d=>{ /* v5: payment history on orders (adv stays as their total), expenses */
+ d.exps=d.exps||[];
+ (d.docs||[]).forEach(x=>{if(x.type==='OD'||x.type==='UO'){x.pays=x.pays||[];if(!x.pays.length&&+x.adv>0)x.pays=[{id:'p'+x.id,date:x.date||'',amt:+x.adv,mode:'Cash',note:'Advance'}]}});
 };
 /* starter products for a tailoring shop (rates left empty; edit or delete freely) */
 const SEEDP=[['Buttons (set)','','Set',18],['Zip','','Pcs',18],['Lining cloth','','Mtr',18],['Interlining / fusing','','Mtr',18],['Thread reel','','Nos',18],['Hook & eye','','Set',18],['Elastic','','Mtr',18],['Shoulder pad','','Pair',18],['Label / tag','','Nos',18],['Packing (cover & hanger)','','Nos',18],['Alteration charge','9988','Job',5],['Embroidery / logo work','9988','Pcs',5]];
@@ -129,4 +133,27 @@ const words=a=>{
 };
 /* receipts adjust the paid amount of the bill they are linked to */
 const unapply=d=>{if(d.type==='RC'&&d.inv&&d.applied){const i=find(d.inv);if(i)i.paid=Math.max((+i.paid||0)-d.applied,0)}if(d.type==='RC')d.applied=0};
+/* ---------- Payments: orders keep pays[] (adv = their sum); bills use linked receipts ---------- */
+/* an order that only has the old advance number gets it as its first payment (same id on every phone) */
+const payInit=d=>{if(isOrd(d.type)&&!(d.pays&&d.pays.length)&&+d.adv>0)d.pays=[{id:'p'+d.id,date:d.date||'',amt:+d.adv,mode:'Cash',note:'Advance'}]};
+const paySum=d=>(d.pays||[]).reduce((s,p)=>s+(+p.amt||0),0);
+const paySet=d=>{d.adv=Math.round(paySum(d)*100)/100};
+const payRows=d=>{
+ if(isOrd(d.type))return (d.pays||[]).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+ const r=db.docs.filter(x=>x.type==='RC'&&x.inv===d.id&&x.status!=='Void'&&(+x.applied||0)>0).map(x=>({id:x.id,rc:1,date:x.date,amt:+x.applied,mode:x.mode,note:x.no}));
+ const c=(+d.paid||0)-r.reduce((s,x)=>s+x.amt,0);
+ if(c>0.005)r.push({id:'carry',date:d.date,amt:c,mode:'Advance',note:d.from?'from '+d.from:''});
+ return r.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+};
+/* every rupee received between two dates (YYYY-MM-DD): order payments + receipts */
+const payIn=(from,to)=>{
+ const o=[];
+ db.docs.forEach(d=>{
+  if(d.status==='Void')return;
+  const who=(d.cu&&(d.cu.company||d.cu.name))||'';
+  if(isOrd(d.type))(d.pays||[]).forEach(p=>{if(p.date>=from&&p.date<=to)o.push({date:p.date,amt:+p.amt||0,mode:p.mode||'Cash',who,no:d.no,id:d.id})});
+  else if(d.type==='RC'&&d.date>=from&&d.date<=to)o.push({date:d.date,amt:+d.amt||0,mode:d.mode||'Cash',who,no:d.no,id:d.id});
+ });
+ return o;
+};
 const apply=d=>{if(d.type==='RC'&&d.inv){const i=find(d.inv);if(i){const bal=Math.max(total(i)-(+i.paid||0),0),a=Math.min(+d.amt||0,bal);i.paid=(+i.paid||0)+a;d.applied=a}}};

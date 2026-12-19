@@ -25,7 +25,7 @@ const softRender=()=>{
 const tabOf=(p,a)=>{
  if(p==='dash'||p==='notif')return 'dash';
  if(['orders','workshop','tailors','garments','fabrics'].includes(p))return 'orders';
- if(['billing','clients','products','terms'].includes(p))return 'billing';
+ if(['billing','clients','products','terms','expenses','money'].includes(p))return 'billing';
  if(p==='reports'||p==='admin')return p;
  if(p==='settings'||p==='set'||p==='update')return 'settings';
  if(p==='list'||p==='new')return isOrd(a)?'orders':'billing';
@@ -194,9 +194,9 @@ const bhFill=()=>{
 R.billing=()=>{
  const ym=today().slice(0,7),live=db.docs.filter(d=>d.status!=='Void');
  const billed=live.filter(d=>isInv(d.type)&&d.date.startsWith(ym)).reduce((s,d)=>s+total(d),0);
- const got=live.filter(d=>d.type==='RC'&&d.date.startsWith(ym)).reduce((s,d)=>s+(+d.amt||0),0);
+ const got=payIn(ym+'-01',ym+'-31').reduce((s,x)=>s+x.amt,0);
  const out=live.filter(d=>isInv(d.type)).reduce((s,d)=>s+bal(d),0);
- const MG=[['clients','\uD83D\uDC65','Customers','Parties and branches'],['products','\uD83D\uDCE6','Items & products','Products, stitching, fabrics'],['terms','\uD83D\uDCDC','Terms & conditions','Printed on bills'],['reports','\uD83D\uDCCA','Reports','Registers, PDF and CSV'],['set/invoice','\u2699\uFE0F','Invoice settings','Numbers, design, tax']];
+ const MG=[['clients','\uD83D\uDC65','Customers','Parties and branches'],['products','\uD83D\uDCE6','Items & products','Products, stitching, fabrics'],['terms','\uD83D\uDCDC','Terms & conditions','Printed on bills'],['expenses','\uD83E\uDDFE','Expenses','Rent, fabric, salary and more'],['money','\uD83D\uDCB9','Money summary','Received, spent and net'],['reports','\uD83D\uDCCA','Reports','Registers, PDF and CSV'],['set/invoice','\u2699\uFE0F','Invoice settings','Numbers, design, tax']];
  app.innerHTML=`<h2>Billing</h2>
  <div class="sum"><div><b>${rupee(billed)}</b><small>Billed this month</small></div><div><b>${rupee(got)}</b><small>Received this month</small></div><div><b${out?' class="warn"':''}>${rupee(out)}</b><small>To collect</small></div></div>
  <div class="bts">${BT.map(t=>`<div class="bt${BH.ty===t?' on':''}" data-act="bhTy" data-id="${t}"><span>${TYPES[t].ic}</span><b>${TYPES[t].n}</b><small>${db.docs.filter(d=>d.type===t).length} saved</small><button class="b sm pri" data-act="new" data-id="${t}">+ New</button></div>`).join('')}</div>
