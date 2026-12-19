@@ -189,7 +189,19 @@ SY.ui=()=>{
 };
 SY.boot=()=>{SY.catListen();if(SY.on()){SY.run();SY.listen()}};
 /* a different account on the same phone must never push the previous account's data */
-SY.owner=e=>{if(SY.st.owner&&SY.st.owner!==e){SY.unlisten();SY.st={on:0,base:{},pull:0,last:0}}SY.st.owner=e;SY.keep()};
+SY.owner=e=>{
+ const o=SY.st.owner;
+ if(o&&o!==e){
+  SY.unlisten();
+  /* put the previous account's data and sync state away, bring this account's own back (or start empty) */
+  try{localStorage.setItem('invapp_db_u_'+o,JSON.stringify({db,st:SY.st}))}catch(x){}
+  let s=null;try{s=JSON.parse(localStorage.getItem('invapp_db_u_'+e)||'null')}catch(x){}
+  db=norm(s&&s.db?s.db:{});SY.st=s&&s.st?s.st:{on:0,base:{},pull:0,last:0};
+  try{localStorage.setItem(KEY,JSON.stringify(db))}catch(x){}
+  try{render()}catch(x){}
+ }
+ SY.st.owner=e;SY.keep();
+};
 
 /* --- turn sync on for this phone --- */
 SY.enable=async()=>{

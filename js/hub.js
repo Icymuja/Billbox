@@ -27,7 +27,7 @@ const tabOf=(p,a)=>{
  if(['orders','workshop','tailors','garments','fabrics'].includes(p))return 'orders';
  if(['billing','clients','products','terms'].includes(p))return 'billing';
  if(p==='reports'||p==='admin')return p;
- if(p==='settings'||p==='set')return 'settings';
+ if(p==='settings'||p==='set'||p==='update')return 'settings';
  if(p==='list'||p==='new')return isOrd(a)?'orders':'billing';
  if(p==='view'||p==='edit'){const d=find(a);return d&&isOrd(d.type)?'orders':'billing'}
  return 'dash';
@@ -41,6 +41,7 @@ NT.bk=()=>{try{localStorage.setItem(NT.B,String(Date.now()))}catch(e){}};
 NT.items=()=>{
  const L=[],t0=today(),t1=dstr(1),t3=dstr(3);
  const add=(k,lvl,ic,t,s,h)=>L.push({k,lvl,ic,t,s,h});
+ const u=UP.get();if(u&&UP.newer(u.v))add('up:'+u.tag,'in','\u2B06\uFE0F','New version '+u.v+' available','Tap to update TailorBill','#/update');
  const live=db.docs.filter(d=>d.status!=='Void'),oo=live.filter(d=>isOrd(d.type)&&d.status==='Open');
  oo.forEach(d=>{
   const h='#/view/'+d.id;
@@ -80,6 +81,35 @@ NT.items=()=>{
 const ntRow=(i,rd)=>`<div class="nt ${i.lvl}${rd[i.k]?' rd':''}" data-act="ntOpen" data-id="${esc(i.k)}"><span>${i.ic}</span><div><b>${esc(i.t)}</b><small>${esc(i.s)}</small></div><em>\u203A</em></div>`;
 A.ntOpen=k=>{const it=NT.items().find(x=>x.k===k);if(!it)return render();const r=NT.rd();r[k]=1;NT.wr(r);go(it.h)};
 A.ntAll=()=>{const r={};NT.items().forEach(i=>r[i.k]=1);NT.wr(r);render()};
+/* ---------- App update check (GitHub release of the same repo) ---------- */
+const UP={K:'invapp_upd',REPO:'Icymuja/Billbox'};
+UP.get=()=>{try{return JSON.parse(localStorage.getItem(UP.K)||'null')}catch(e){return null}};
+UP.newer=v=>{const a=String(v).split('.').map(Number),b=String(APPV).split('.').map(Number);for(let i=0;i<3;i++){const x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false};
+UP.check=async force=>{
+ try{
+  const o=UP.get();if(!force&&o&&Date.now()-(o.at||0)<6*36e5)return;
+  const url='https://api.github.com/repos/'+UP.REPO+'/releases/latest';
+  let st,d;const H=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.CapacitorHttp;
+  if(H&&H.request){const r=await H.request({url,method:'GET',headers:{Accept:'application/vnd.github+json'},connectTimeout:8000,readTimeout:8000});st=r.status;d=r.data}
+  else{const r=await fetch(url,{headers:{Accept:'application/vnd.github+json'}});st=r.status;d=await r.json()}
+  if(typeof d==='string')d=JSON.parse(d);
+  if(st!==200||!d||!d.tag_name)return;
+  const m=/^v?(\d+\.\d+(?:\.\d+)?)/.exec(d.tag_name);if(!m)return;
+  const apk=(d.assets||[]).find(a=>/\.apk$/i.test(a.name));
+  localStorage.setItem(UP.K,JSON.stringify({v:m[1],tag:d.tag_name,url:apk?apk.browser_download_url:d.html_url,page:d.html_url,at:Date.now()}));
+  if(!document.hidden&&/^#\/(dash|notif)?$/.test(location.hash||'#/'))softRender&&softRender();
+ }catch(e){}
+};
+R.update=()=>{
+ const u=UP.get(),nw=u&&UP.newer(u.v);
+ app.innerHTML=`<h2>App update</h2><div class="card"><p>Installed: <b>v${APPV}</b></p>${u?`<p>Latest: <b>v${esc(u.v)}</b></p>`:''}
+ ${nw?`<p class="mut">Download the new APK and open it to install. Your data stays on the phone.</p><a class="b pri" href="${esc(u.url)}" target="_blank" rel="noopener">Download v${esc(u.v)}</a>`:'<p class="mut">You have the latest version.</p>'}
+ <button class="b" style="margin-top:10px" data-act="upCheck">Check now</button></div>`;
+};
+A.upCheck=async()=>{await UP.check(1);toast('Checked');render()};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')UP.check()});
+setTimeout(()=>UP.check(),4000);
+
 R.notif=()=>{
  const L=NT.items(),rd=NT.rd(),keep={};L.forEach(i=>{if(rd[i.k])keep[i.k]=1});NT.wr(keep);
  const un=L.filter(i=>!rd[i.k]).length;
@@ -209,7 +239,7 @@ const back=()=>`<button class="b sm" data-act="nav" data-id="settings">\u2039 Se
 R.settings=()=>{
  const a=hasCl()?CL.auth():null,b=db.biz;
  const ROWS=[['set/profile','\uD83C\uDFEA','Profile',b.name||'Shop name, address, tax number, logo'],['set/invoice','\uD83E\uDDFE','Invoice settings','Numbers, design, tax, payment details, terms'],['set/orders','\u2702\uFE0F','Order settings','Measurements, delivery days, stitching defaults'],['set/account','\uD83D\uDC64','Account & phones',a?a.email:(hasCl()?'Not signed in':'Works in the installed app')],['set/data','\uD83D\uDCBE','Backup & data','Export, import, share the app']];
- app.innerHTML=`<h2>Settings</h2><div class="mg one">${ROWS.map(x=>`<div data-act="nav" data-id="${x[0]}"><span>${x[1]}</span><div><b>${x[2]}</b><small>${esc(x[3])}</small></div><em>\u203A</em></div>`).join('')}</div><p class="mut" style="margin-top:14px">TailorBill v${APPV} \u00B7 data v${VER}</p>`;
+ app.innerHTML=`<h2>Settings</h2><div class="mg one">${ROWS.map(x=>`<div data-act="nav" data-id="${x[0]}"><span>${x[1]}</span><div><b>${x[2]}</b><small>${esc(x[3])}</small></div><em>\u203A</em></div>`).join('')}</div><p class="mut" style="margin-top:14px">TailorBill v${APPV} \u00B7 data v${VER} \u00B7 <a href="#/update">Check for update</a></p>`;
 };
 const numRows=keys=>keys.map(t=>`<div class="g" style="grid-template-columns:1.3fr 1fr .8fr;margin-bottom:8px"><label>${TYPES[t].n} prefix<input id="n_p_${t}" value="${esc(db.seq[t].prefix)}"></label><label>Next no.<input id="n_n_${t}" type="number" value="${db.seq[t].next}"${syOn()?' disabled':''}></label><label>Digits<input id="n_d_${t}" type="number" min="1" max="8" value="${db.seq[t].pad}"></label></div>`).join('');
 const numSave=keys=>{
