@@ -4,7 +4,7 @@
    Load order: core, docs, views, orders, reports, app
    Upgrade path: bump VER, add MIG[oldVer]=db=>{...}; bump the cache name in sw.js.
    ===================================================================== */
-const KEY='invapp_db',VER=4,APPV='3.7';
+const KEY='invapp_db',VER=4,APPV='3.8';
 const $=(s,r=document)=>r.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -72,9 +72,12 @@ MIG[3]=d=>{ /* v4: tailors, workflow stage, per-piece progress, advance + trial 
  d.tailors=d.tailors||[];
  (d.docs||[]).forEach(x=>{if(x.type==='OD'||x.type==='UO'){x.stage=x.stage||(x.status==='Delivered'?'Delivered':STAGES[x.type][0]);x.trial=x.trial||'';x.adv=+x.adv||0;(x.mlines||[]).forEach(l=>{l.tl=l.tl||'';l.cut=l.cut||0;l.sti=l.sti||0})}});
 };
+/* starter products for a tailoring shop (rates left empty; edit or delete freely) */
+const SEEDP=[['Buttons (set)','','Set',18],['Zip','','Pcs',18],['Lining cloth','','Mtr',18],['Interlining / fusing','','Mtr',18],['Thread reel','','Nos',18],['Hook & eye','','Set',18],['Elastic','','Mtr',18],['Shoulder pad','','Pair',18],['Label / tag','','Nos',18],['Packing (cover & hanger)','','Nos',18],['Alteration charge','9988','Job',5],['Embroidery / logo work','9988','Pcs',5]];
 const norm=d=>{
  d=Object.assign(DEF(),d);
  while(d.v<VER){if(MIG[d.v])MIG[d.v](d);d.v++}
+ if(!d.seedP){SEEDP.forEach((s,i)=>{if(!d.products.some(p=>p.id==='ps'+i))d.products.push({id:'ps'+i,name:s[0],hsn:s[1],unit:s[2],rate:0,gst:s[3]})});d.seedP=1}
  d.biz=Object.assign({gstLabel:'GSTIN',defTpl:'1',accent:'#4f46e5',mfields:MF},d.biz);d.tailors=d.tailors||[];
  TKEYS.forEach(t=>{if(!d.seq[t])d.seq[t]={prefix:TYPES[t].pre,next:1,pad:4}});
  return d;

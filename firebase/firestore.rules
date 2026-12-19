@@ -35,7 +35,7 @@ service cloud.firestore {
       allow create: if isAdmin() || (signedIn() && mail() == email
         && request.resource.data.status == 'trial'
         && request.resource.data.exp <= request.time.toMillis() + 604800000 + 300000
-        && request.resource.data.keys().hasOnly(['email', 'name', 'status', 'exp', 'created']));
+        && request.resource.data.keys().hasOnly(['email', 'name', 'status', 'exp', 'created', 'biz', 'phone']));
       allow update, delete: if isAdmin();
 
       // the admin can only see / reset phones, never the person's bills

@@ -11,26 +11,6 @@ const rowsHtml=a=>a.map(d=>{const s=stOf(d);return `<div class="li" data-act="vi
 const resize=(file,max,cb)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/im.width),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/png'))};im.src=r.result};r.readAsDataURL(file)};
 const fit=()=>{const p=$('.paper'),d=p&&$('.doc',p);if(!d)return;const s=Math.min(1,p.clientWidth/794);d.style.transformOrigin='0 0';d.style.transform=s<1?`scale(${s})`:'';p.style.height=(d.offsetHeight*s)+'px'};
 
-/* ---------- Home ---------- */
-R.dash=()=>{
- const live=db.docs.filter(d=>d.status!=='Void');
- const out=live.filter(d=>isInv(d.type)).reduce((s,d)=>s+Math.max(total(d)-(+d.paid||0),0),0)+live.filter(d=>isOrd(d.type)&&d.status==='Open').reduce((s,d)=>s+Math.max(total(d)-(+d.adv||0),0),0);
- const wk=new Date(Date.now()+7*864e5).toISOString().slice(0,10),oo=live.filter(d=>isOrd(d.type)&&d.status==='Open'),od7=oo.filter(d=>d.due&&d.due<=wk).length;
- const rec=db.docs.slice().sort((a,b)=>b.date.localeCompare(a.date)||(b.seq||0)-(a.seq||0)).slice(0,5);
- const cnt=t=>db.docs.filter(d=>d.type===t).length;
- const ACT=[['new/OD','\u2702\uFE0F','New Order','Measure and stitch','c1'],['new/UO','\uD83C\uDFE2','Bulk Order','Uniforms for a client','c2'],['new/INV','\uD83E\uDDFE','GST Bill','Tax invoice','c3'],['new/NB','\uD83D\uDCD2','Non-GST Bill','Simple bill','c4'],['new/QT','\uD83D\uDCDD','Quotation','Price estimate','c5'],['workshop','\uD83D\uDC77','Workshop','Cutting and tailors','c6']];
- const REC=['OD','UO','INV','NB','QT','RC'];
- const MORE=[['list','PO','\uD83D\uDED2','Purchase Orders'],['list','PI','\uD83D\uDCC4','Proforma'],['list','DN','\uD83D\uDE9A','Delivery Notes'],['nav','clients','\uD83D\uDC64','Customers'],['nav','products','\uD83D\uDCE6','Products'],['nav','garments','\uD83D\uDC54','Garment Types'],['nav','fabrics','\uD83E\uDDF5','Fabrics'],['nav','tailors','\uD83D\uDC77','Tailors'],['nav','terms','\uD83D\uDCDC','Terms'],['nav','settings','\uD83C\uDFE2','Business Info']];
- app.innerHTML=`<div class="hero"><small>Welcome</small><b>${esc(db.biz.name||'TailorBill')}</b></div>
- ${db.biz.name?'':'<div class="card note"><b>First step:</b> tap <a href="#/settings">Business Info</a> and enter your shop name.</div>'}
- <div class="acts">${ACT.map(x=>`<div class="act ${x[4]}" data-act="nav" data-id="${x[0]}"><span>${x[1]}</span><div><b>${x[2]}</b><small>${x[3]}</small></div></div>`).join('')}</div>
- <div class="sum"><div data-act="nav" data-id="workshop"><b>${oo.length}</b><small>Orders in progress</small></div><div data-act="nav" data-id="workshop"><b${od7?' class="warn"':''}>${od7}</b><small>Due in 7 days</small></div><div><b>\u20B9${n2(out).replace(/\.00$/,'')}</b><small>Money to collect</small></div></div>
- <h3 class="sec">My records</h3>
- <div class="recs">${REC.map(t=>`<div data-act="list" data-id="${t}"><span>${TYPES[t].ic}</span><b>${TYPES[t].n}</b><em>${cnt(t)}</em></div>`).join('')}</div>
- <h3 class="sec">Recent</h3>${rowsHtml(rec)}
- <details class="more"><summary>More options</summary><div class="sc">${MORE.map(x=>`<div data-act="${x[0]}" data-id="${x[1]}"><span>${x[2]}</span>${x[3]}</div>`).join('')}</div></details>`;
-};
-
 R.list=t=>{
  if(!TYPES[t])return go('#/dash');
  const T=TYPES[t];
@@ -43,7 +23,7 @@ R.list=t=>{
 let ed=null;
 const blank=t=>{
  const T=TYPES[t],dt=db.biz.defTax||'CS';
- return{id:uid(),type:t,date:today(),due:'',clientId:'',cu:{},branch:'',rel:'',pri:'N',stage:isOrd(t)?STAGES[t][0]:'',trial:'',adv:0,keep:true,mlines:[],fu:{},tax:T.tax?(t==='INV'&&dt==='N'?'CS':dt):'N',tpl:db.biz.defTpl||'1',ref:'',items:[],ship:0,ro:T.money&&t!=='RC'?1:0,notes:'',terms:T.items&&t!=='DN'?((db.terms.find(x=>x.def)||{}).text||''):'',status:isInv(t)?'Active':'Open',paid:0,amt:0,mode:'Cash',inv:'',invNo:'',note:'',applied:0,biz:snap()};
+ return{id:uid(),type:t,date:today(),due:dueDef(t),clientId:'',cu:{},branch:'',rel:'',pri:isOrd(t)?(db.biz.defPri||'N'):'N',stage:isOrd(t)?STAGES[t][0]:'',trial:'',adv:0,keep:true,mlines:[],fu:{},tax:T.tax?(t==='INV'&&dt==='N'?'CS':dt):'N',tpl:db.biz.defTpl||'1',ref:'',items:[],ship:0,ro:T.money&&t!=='RC'?1:0,notes:'',terms:T.items&&t!=='DN'?((db.terms.find(x=>x.def)||{}).text||''):'',status:isInv(t)?'Active':'Open',paid:0,amt:0,mode:'Cash',inv:'',invNo:'',note:'',applied:0,biz:snap()};
 };
 R.new=t=>{if(!TYPES[t])return go('#/dash');ed=blank(t);editor()};
 R.edit=id=>{const d=find(id);if(!d||d.status==='Void')return go('#/dash');ed=clone(d);editor()};
@@ -112,7 +92,7 @@ A.itemDel=i=>{ed.items.splice(+i,1);drawItems()};
 const itemModal=i=>{
  const T=TYPES[ed.type],it=i>=0?ed.items[i]:{n:'',h:'',u:'Nos',q:1,r:0,d:0,g:18};
  modal(`<h3>${i>=0?'Edit':'Add'} item</h3><div class="g" style="margin-top:10px">
- <label class="w2">From saved products<select data-chg="prodFill"><option value="">\u2014 Custom item \u2014</option>${db.products.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label>
+ <label class="w2">From saved products<select data-chg="prodFill"><option value="">\u2014 Custom item \u2014</option>${itemOpts()}</select></label>
  <label class="w2">Name *<input id="i_n" value="${esc(it.n)}"></label>
  <label>HSN/SAC<input id="i_h" value="${esc(it.h)}"></label><label>Unit<input id="i_u" value="${esc(it.u)}"></label>
  <label>Qty<input id="i_q" type="number" inputmode="decimal" value="${it.q}"></label>
@@ -121,7 +101,6 @@ const itemModal=i=>{
  ${i<0?'<label class="w2" style="flex-direction:row;align-items:center;gap:8px"><input id="i_s" type="checkbox" style="width:auto"> Save to products</label>':''}</div>
  <div class="bar" style="margin-top:12px"><button class="b pri" data-act="itemSave" data-id="${i}">Save item</button><button class="b" data-act="close">Cancel</button></div>`);
 };
-A.prodFill=id=>{const p=db.products.find(x=>x.id===id);if(!p)return;$('#i_n').value=p.name;$('#i_h').value=p.hsn;$('#i_u').value=p.unit;if($('#i_r'))$('#i_r').value=p.rate;if($('#i_g'))$('#i_g').value=p.gst};
 A.itemSave=i=>{
  i=+i;const old=i>=0?ed.items[i]:{g:0};
  const it={n:gv('i_n'),h:gv('i_h'),u:gv('i_u')||'Nos',q:+$('#i_q').value||0,r:$('#i_r')?+$('#i_r').value||0:0,d:$('#i_d')?+$('#i_d').value||0:0,g:$('#i_g')?+$('#i_g').value:old.g,dv:old.dv||0};
@@ -257,11 +236,6 @@ A.clientSave=id=>{
 A.clientDel=id=>{if(confirm('Delete this customer? Existing documents keep their details.')){db.clients=db.clients.filter(c=>c.id!==id);if(save()){closeM();render()}}};
 
 /* ---------- Products ---------- */
-R.products=()=>{
- app.innerHTML=`<div class="row"><h2>Products</h2><button class="b pri" data-act="prodAdd">+ Add</button></div><input id="q" class="search" placeholder="Search"><div id="lst"></div>`;
- const fill=()=>{const q=$('#q').value.toLowerCase();$('#lst').innerHTML=db.products.filter(p=>p.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<div class="li" data-act="prodEdit" data-id="${p.id}"><div><b>${esc(p.name)}</b>${p._cat?' <span class="tg">Shared</span>':''}<small>${p.hsn?'HSN '+esc(p.hsn)+' \u00B7 ':''}GST ${p.gst}%</small></div><b>\u20B9${n2(p.rate)}<small>/ ${esc(p.unit)}</small></b></div>`).join('')||'<p class="mut">No products yet</p>'};
- $('#q').oninput=fill;fill();
-};
 const prodModal=id=>{
  const p=db.products.find(x=>x.id===id)||{unit:'Nos',gst:18};
  modal(`<h3>${id?'Edit':'New'} product</h3><div class="g" style="margin-top:10px">
@@ -305,52 +279,12 @@ A.termSave=id=>{
 };
 A.termDel=id=>{if(confirm('Delete these terms?')){db.terms=db.terms.filter(t=>t.id!==id);if(save()){closeM();render()}}};
 
-/* ---------- Settings ---------- */
-R.settings=()=>{
- const b=db.biz,S=db.seq;
- const f=(id,l,v,w2,t)=>`<label${w2?' class="w2"':''}>${l}<input id="${id}"${t?` type="${t}"`:''} value="${esc(v)}"></label>`;
- app.innerHTML=`<h2>Business Info</h2>
- <div class="card"><div class="g">
-  <div class="pv">Logo ${b.logo?`<img src="${b.logo}" height="40"> <button class="b sm del" data-act="rmLogo">Remove</button>`:''}<input type="file" accept="image/*" data-chg="logo"></div>
-  <div class="pv">Signature ${b.sign?`<img src="${b.sign}" height="40"> <button class="b sm del" data-act="rmSign">Remove</button>`:''}<input type="file" accept="image/*" data-chg="sign"></div>
-  ${f('s_name','Business name',b.name,1)}${f('s_email','Email',b.email)}${f('s_phone','Phone',b.phone,0,'tel')}
-  <label class="w2">Address (up to 3 lines)<textarea id="s_addr" rows="3">${esc(b.addr)}</textarea></label>
-  ${f('s_gl','Tax label (GSTIN / PAN / VAT)',b.gstLabel)}${f('s_gstin','Tax number',b.gstin)}${f('s_state','State name &amp; code (e.g. TAMIL NADU - 33)',b.state,1)}
-  <label class="w2">Payment instructions (bank / UPI)<textarea id="s_pay" rows="4">${esc(payOf(b))}</textarea></label></div></div>
- <div class="card"><h3>Defaults</h3><div class="g" style="margin-top:10px">
-  <label>Default design<select id="s_tpl">${sel(b.defTpl||'1',TPL)}</select></label>
-  <label>Accent colour<input id="s_ac" type="color" value="${esc(b.accent||'#4f46e5')}"></label>
-  <label>Default tax<select id="s_tax">${sel(b.defTax||'CS',[['CS','GST: CGST + SGST'],['N','No GST']])}</select></label>
-  <label class="w2">Fallback measurement fields for custom garments (comma separated)<textarea id="s_mf" rows="2">${esc(b.mfields)}</textarea></label></div></div>
- <div class="card"><h3>Numbering</h3><p class="mut">Each document type has its own series: GST invoices and non-GST bills never share numbers. Numbers are assigned on first save, in order, with no gaps. Documents can be voided, never deleted.</p>
-  ${TKEYS.map(t=>`<div class="g" style="grid-template-columns:1.3fr 1fr .8fr;margin-bottom:8px"><label>${TYPES[t].n} prefix<input id="n_p_${t}" value="${esc(S[t].prefix)}"></label><label>Next no.<input id="n_n_${t}" type="number" value="${S[t].next}"${syOn()?' disabled':''}></label><label>Digits<input id="n_d_${t}" type="number" min="1" max="8" value="${S[t].pad}"></label></div>`).join('')}</div>
- <button class="b pri" data-act="setSave">Save settings</button>
- ${window.cloudCard?cloudCard():''}
- <div class="card" style="margin-top:12px"><h3>Share this app</h3><p class="mut">Other phones can only open the app from an online (https) link. Host the app once (see HOSTING.txt), paste the link here, then share the link or QR code. Each phone keeps its own data.</p>
-  ${f('s_url','App link',b.appUrl||'',1)}
-  <div class="bar" style="margin-top:8px"><button class="b pri" data-act="shareApp">Share link</button><button class="b" data-act="showQr">Show QR</button></div><div id="qr"></div></div>
- <div class="card"><h3>Backup &amp; move data</h3><p class="mut">Data is stored on this device only. Export regularly, or share the backup file to move your data to another phone.</p><div class="bar"><button class="b" data-act="export">Export backup</button><button class="b" data-act="shareBackup">Share backup</button><label class="b" style="flex-direction:row;color:inherit;font-size:inherit">Import backup<input type="file" accept=".json,application/json" data-chg="import" hidden></label></div></div>
- <p class="mut">TailorBill v${APPV} \u00B7 data v${VER}</p>`;
-};
-A.setSave=()=>{
- const ns={};
- for(const t of TKEYS){
-  const n=+$('#n_n_'+t).value,p=+$('#n_d_'+t).value;
-  if(!Number.isInteger(n)||n<=maxSeq(t))return toast(`${TYPES[t].n}: next no. must be above ${maxSeq(t)}`,1);
-  if(!Number.isInteger(p)||p<1||p>8)return toast(`${TYPES[t].n}: digits must be 1-8`,1);
-  ns[t]={prefix:gv('n_p_'+t),next:n,pad:p};
- }
- db.biz={...db.biz,name:gv('s_name'),email:gv('s_email'),phone:gv('s_phone'),addr:gv('s_addr'),gstLabel:gv('s_gl')||'GSTIN',gstin:gv('s_gstin').toUpperCase(),state:gv('s_state'),pay:$('#s_pay').value.trim(),defTpl:$('#s_tpl').value,accent:$('#s_ac').value,defTax:$('#s_tax').value,mfields:$('#s_mf').value.trim()||MF,appUrl:gv('s_url')};
- ['bank','acc','ifsc','upi'].forEach(k=>delete db.biz[k]);
- db.seq=ns;
- if(save())toast('Settings saved');
-};
 A.logo=(v,el)=>{const f=el.files[0];if(f)resize(f,200,u=>{db.biz.logo=u;if(save())render()})};
 A.sign=(v,el)=>{const f=el.files[0];if(f)resize(f,240,u=>{db.biz.sign=u;if(save())render()})};
 A.rmLogo=()=>{delete db.biz.logo;if(save())render()};
 A.rmSign=()=>{delete db.biz.sign;if(save())render()};
-A.export=()=>dl(new Blob([JSON.stringify(db)],{type:'application/json'}),'billbook-backup-'+today()+'.json');
-A.shareBackup=()=>shareFile(new Blob([JSON.stringify(db)],{type:'application/json'}),'billbook-backup-'+today()+'.json','application/json',1);
+A.export=()=>{NT.bk();dl(new Blob([JSON.stringify(db)],{type:'application/json'}),'tailorbill-backup-'+today()+'.json')};
+A.shareBackup=()=>{NT.bk();shareFile(new Blob([JSON.stringify(db)],{type:'application/json'}),'tailorbill-backup-'+today()+'.json','application/json',1)};
 A.import=(v,el)=>{
  const f=el.files[0];if(!f)return;
  const r=new FileReader();

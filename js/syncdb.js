@@ -183,7 +183,7 @@ SY.run=()=>{
 };
 SY.touch=()=>{if(SY.quiet||!SY.on())return;clearTimeout(SY.tm);SY.tm=setTimeout(SY.run,1200)};
 SY.ui=()=>{
- if(location.hash.slice(2).split('/')[0]!=='settings')return;
+ if(!['settings','set','dash',''].includes(location.hash.slice(2).split('/')[0]))return;
  const ae=document.activeElement;if(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return;
  try{render()}catch(e){}
 };

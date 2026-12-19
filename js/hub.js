@@ -1,0 +1,287 @@
+'use strict';
+/* =====================================================================
+   TailorBill hub screens (3.8): Home with live status + alerts, Notifications,
+   Orders hub, Billing hub, Settings pages, and one combined item list
+   (products + stitching from garment types + fabrics).
+   Load order: core, docs, views, orders, reports, hub, sync, syncdb, app
+   ===================================================================== */
+const dstr=n=>new Date(Date.now()+n*864e5-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const dueDef=t=>{const n=isOrd(t)?+db.biz.delDays:isInv(t)?+db.biz.dueDays:0;return n>0?dstr(n):''};
+const rupee=v=>'\u20B9'+n2(v).replace(/\.00$/,'');
+const routeOf=()=>location.hash.slice(2).split('/')[0]||'dash';
+const bal=d=>Math.max(total(d)-(isInv(d.type)?(+d.paid||0):(+d.adv||0)),0);
+const who=d=>(d.cu&&(d.cu.company||d.cu.name))||'';
+const READY=['Completed','Ready','Trial Ready'];
+const hasCl=()=>typeof CL!=='undefined'&&CL.native();
+/* redraw the current screen unless someone is typing or a form is open */
+const softRender=()=>{
+ const ae=document.activeElement;
+ if(/^#\/(new|edit)/.test(location.hash))return;
+ if($('#modal')&&$('#modal').classList.contains('on'))return;
+ if(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&$('#app').contains(ae))return;
+ try{render()}catch(e){}
+};
+/* which bottom tab a screen belongs to */
+const tabOf=(p,a)=>{
+ if(p==='dash'||p==='notif')return 'dash';
+ if(['orders','workshop','tailors','garments','fabrics'].includes(p))return 'orders';
+ if(['billing','clients','products','terms'].includes(p))return 'billing';
+ if(p==='reports'||p==='admin')return p;
+ if(p==='settings'||p==='set')return 'settings';
+ if(p==='list'||p==='new')return isOrd(a)?'orders':'billing';
+ if(p==='view'||p==='edit'){const d=find(a);return d&&isOrd(d.type)?'orders':'billing'}
+ return 'dash';
+};
+
+/* ---------- Notifications: worked out from your data, nothing to type ---------- */
+const NT={K:'invapp_nt',B:'invapp_lastbk'};
+NT.rd=()=>{try{return JSON.parse(localStorage.getItem(NT.K)||'{}')}catch(e){return{}}};
+NT.wr=o=>{try{localStorage.setItem(NT.K,JSON.stringify(o))}catch(e){}};
+NT.bk=()=>{try{localStorage.setItem(NT.B,String(Date.now()))}catch(e){}};
+NT.items=()=>{
+ const L=[],t0=today(),t1=dstr(1),t3=dstr(3);
+ const add=(k,lvl,ic,t,s,h)=>L.push({k,lvl,ic,t,s,h});
+ const live=db.docs.filter(d=>d.status!=='Void'),oo=live.filter(d=>isOrd(d.type)&&d.status==='Open');
+ oo.forEach(d=>{
+  const h='#/view/'+d.id;
+  if(d.due){
+   if(d.due<t0)add('od:'+d.id+':'+d.due,'er','\u23F0','Overdue: '+d.no,who(d)+' \u00B7 was due '+fd(d.due),h);
+   else if(d.due===t0)add('dt:'+d.id,'wa','\uD83D\uDCE6','Due today: '+d.no,who(d),h);
+   else if(d.due<=t3)add('d3:'+d.id+':'+d.due,'wa','\uD83D\uDCC5','Due '+fd(d.due)+': '+d.no,who(d),h);
+  }
+  if(d.trial&&d.trial>=t0&&d.trial<=t1)add('tr:'+d.id+':'+d.trial,'in','\uD83D\uDC54','Trial '+(d.trial===t0?'today':'tomorrow')+': '+d.no,who(d),h);
+  if(READY.includes(d.stage))add('rd:'+d.id+':'+d.stage,'in','\u2705','Ready to deliver: '+d.no,who(d),h);
+ });
+ const un=oo.reduce((s,d)=>s+(d.mlines||[]).filter(l=>!l.tl&&(+l.dv||0)<(+l.q||1)).length,0);
+ if(un)add('un:'+un,'wa','\uD83D\uDC77',un+' piece(s) not given to a tailor','Open the workshop to assign them','#/workshop');
+ live.filter(d=>isInv(d.type)).forEach(d=>{
+  const b=bal(d);if(b<0.005)return;
+  const late=d.due?d.due<t0:d.date<dstr(-15);
+  if(late)add('bl:'+d.id+':'+Math.round(b),'wa','\uD83D\uDCB0',rupee(b)+' unpaid: '+d.no,who(d)+(d.due?' \u00B7 due '+fd(d.due):' \u00B7 billed '+fd(d.date)),'#/view/'+d.id);
+ });
+ const lim=+db.biz.lowStock||5;
+ db.fabrics.forEach(f=>{
+  if(f._cat&&!f.stock)return;
+  const s=+f.stock||0;if(s<=lim)add('fs:'+f.id+':'+Math.floor(s),'wa','\uD83E\uDDF5','Low fabric: '+f.name,+s.toFixed(2)+' m left','#/fabrics');
+ });
+ const dr=db.docs.filter(d=>d.draft).length;
+ if(dr)add('dr:'+dr,'wa','\uD83D\uDD22',dr+' bill(s) waiting for a number','Connect to the internet to get the final numbers','#/billing');
+ if(typeof SY!=='undefined'&&SY.err)add('se:'+SY.err,'er','\u2601\uFE0F','Sync problem',SY.err,'#/set/account');
+ if(hasCl()){
+  const a=CL.auth();
+  if(a&&!a.admin&&a.exp){const n=CL.left(a.exp);if(n<=3)add('ac:'+a.exp,'wa','\uD83D\uDD11',(a.status==='trial'?'Free trial ends in ':'Access ends in ')+n+' day(s)','Ask the admin to extend it','#/set/account')}
+  if(CL.list)CL.list.forEach(x=>{if(x.id!==CL.devId()&&!x.revoked&&x.lastSeen&&Date.now()-x.lastSeen>CLOUD.staleDays*864e5)add('ph:'+x.id,'wa','\uD83D\uDCF1','Phone not seen for '+CLOUD.staleDays+'+ days',x.name||'','#/set/account')});
+  if(a&&a.admin&&CL.acs)CL.acs.forEach(x=>{if(x.status!=='revoked'&&x.exp>Date.now()&&x.exp-Date.now()<=3*864e5)add('ax:'+x.id+':'+x.exp,'wa','\uD83D\uDD11',(x.email||x.id)+' ends in '+CL.left(x.exp)+' day(s)','Extend in the Admin tab','#/admin')});
+ }
+ let bk=0;try{bk=+localStorage.getItem(NT.B)||0}catch(e){}
+ if(db.docs.length&&Date.now()-bk>14*864e5)add('bk:'+Math.floor(Date.now()/(14*864e5)),'in','\uD83D\uDCBE','Back up your data',bk?'Last backup '+CL.ago(bk):'No backup taken yet','#/set/data');
+ const o={er:0,wa:1,in:2};return L.sort((x,y)=>o[x.lvl]-o[y.lvl]);
+};
+const ntRow=(i,rd)=>`<div class="nt ${i.lvl}${rd[i.k]?' rd':''}" data-act="ntOpen" data-id="${esc(i.k)}"><span>${i.ic}</span><div><b>${esc(i.t)}</b><small>${esc(i.s)}</small></div><em>\u203A</em></div>`;
+A.ntOpen=k=>{const it=NT.items().find(x=>x.k===k);if(!it)return render();const r=NT.rd();r[k]=1;NT.wr(r);go(it.h)};
+A.ntAll=()=>{const r={};NT.items().forEach(i=>r[i.k]=1);NT.wr(r);render()};
+R.notif=()=>{
+ const L=NT.items(),rd=NT.rd(),keep={};L.forEach(i=>{if(rd[i.k])keep[i.k]=1});NT.wr(keep);
+ const un=L.filter(i=>!rd[i.k]).length;
+ app.innerHTML=`<div class="row"><h2>Notifications</h2>${un?'<button class="b sm" data-act="ntAll">Mark all read</button>':''}</div>
+ ${L.length?L.map(i=>ntRow(i,rd)).join(''):'<div class="empty"><span>\uD83C\uDF89</span><b>All clear</b><small>Nothing needs your attention right now.</small></div>'}
+ <p class="mut" style="margin-top:12px">Alerts are checked from your orders, bills, stock, sync and account.</p>`;
+};
+
+/* ---------- Home ---------- */
+const liveBar=()=>{
+ const net=navigator.onLine!==false,ch=[[net?'ok':'er',net?'Online':'Offline','set/account']];
+ if(hasCl()){
+  if(typeof SY!=='undefined'&&SY.on()){
+   SY.scan();const p=SY.pending(),t=SY.st.last?' '+new Date(SY.st.last).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}):'';
+   ch.push([SY.err?'er':p?'wa':'ok',SY.err?'Sync problem':p?p+' to sync':'Synced'+t,'set/account']);
+  }else ch.push(['wa','Sync off','set/account']);
+  const a=CL.auth();
+  if(a)ch.push([a.admin||CL.left(a.exp)>3?'ok':'wa',a.admin?'Admin':(a.status==='trial'?'Trial \u00B7 ':'')+CL.left(a.exp)+' days left','set/account']);
+ }else ch.push(['in','This phone only','set/data']);
+ return `<div class="live">${ch.map(c=>`<div class="lv ${c[0]}" data-act="nav" data-id="${c[2]}"><i></i>${esc(c[1])}</div>`).join('')}</div>`;
+};
+R.dash=()=>{
+ const live=db.docs.filter(d=>d.status!=='Void'),oo=live.filter(d=>isOrd(d.type)&&d.status==='Open');
+ const out=live.filter(d=>isInv(d.type)).reduce((s,d)=>s+bal(d),0)+oo.reduce((s,d)=>s+bal(d),0);
+ const od7=oo.filter(d=>d.due&&d.due<=dstr(7)).length,late=oo.filter(d=>d.due&&d.due<today()).length;
+ const L=NT.items(),rd=NT.rd(),unread=L.filter(i=>!rd[i.k]),top=(unread.length?unread:L).slice(0,3);
+ const rec=db.docs.slice().sort((a,b)=>b.date.localeCompare(a.date)||(b.seq||0)-(a.seq||0)).slice(0,5);
+ const h=new Date().getHours(),greet=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
+ const sc={};oo.forEach(d=>{const s=d.stage||'Received';sc[s]=(sc[s]||0)+1});
+ const ORD=['Received','Measuring','Cutting','In Stitching','Trial Ready','Quality Check','Completed','Ready'];
+ const stg=Object.keys(sc).sort((x,y)=>(ORD.indexOf(x)<0?9:ORD.indexOf(x))-(ORD.indexOf(y)<0?9:ORD.indexOf(y)));
+ const ACT=[['new/OD','\u2702\uFE0F','Retail Order','Measure and stitch','c1'],['new/UO','\uD83C\uDFE2','Bulk Order','Uniforms for a client','c2'],['new/INV','\uD83E\uDDFE','GST Bill','Tax invoice','c3'],['new/NB','\uD83D\uDCD2','Non-GST Bill','Simple bill','c4'],['new/QT','\uD83D\uDCDD','Quotation','Price estimate','c5'],['new/RC','\uD83D\uDCB0','Money Received','Receipt','c6']];
+ app.innerHTML=`<div class="hero2"><div><small>${greet}</small><b>${esc(db.biz.name||'TailorBill')}</b></div><div class="bell" data-act="nav" data-id="notif" aria-label="Notifications">\uD83D\uDD14${unread.length?`<em>${unread.length}</em>`:''}</div></div>
+ ${liveBar()}
+ ${db.biz.name?'':'<div class="card note"><b>First step:</b> open <a href="#/set/profile">Settings \u203A Profile</a> and enter your shop name.</div>'}
+ ${top.length?`<div class="card"><div class="row"><h3>Needs attention</h3>${L.length>top.length?`<button class="b sm" data-act="nav" data-id="notif">See all ${L.length}</button>`:''}</div>${top.map(i=>ntRow(i,rd)).join('')}</div>`:'<div class="card okc"><span>\u2705</span><div><b>All clear</b><small>Nothing needs your attention</small></div></div>'}
+ <div class="acts">${ACT.map(x=>`<div class="act ${x[4]}" data-act="new" data-id="${x[0].split('/')[1]}"><span>${x[1]}</span><div><b>${x[2]}</b><small>${x[3]}</small></div></div>`).join('')}</div>
+ <div class="sum"><div data-act="nav" data-id="orders"><b>${oo.length}</b><small>Orders in progress</small></div><div data-act="nav" data-id="orders"><b${late?' class="warn"':''}>${od7}</b><small>${late?late+' late \u00B7 ':''}Due in 7 days</small></div><div data-act="nav" data-id="billing"><b>${rupee(out)}</b><small>Money to collect</small></div></div>
+ ${stg.length?`<h3 class="sec">Workshop now</h3><div class="stg">${stg.map(s=>`<div data-act="nav" data-id="workshop"><b>${sc[s]}</b><small>${esc(s)}</small></div>`).join('')}</div>`:''}
+ <h3 class="sec">Recent</h3>${rec.length?rowsHtml(rec):'<p class="mut">No bills or orders yet. Tap a button above to start.</p>'}`;
+};
+
+/* ---------- Orders hub ---------- */
+const OH={st:'open',ty:'',q:''};
+const ohOk=(d,st,ty,q)=>{
+ if(!isOrd(d.type)||d.status==='Void')return false;
+ if(ty&&d.type!==ty)return false;
+ const open=d.status==='Open';
+ if(st==='open'&&!open)return false;
+ if(st==='soon'&&!(open&&d.due&&d.due<=dstr(7)))return false;
+ if(st==='ready'&&!(open&&READY.includes(d.stage)))return false;
+ if(st==='done'&&open)return false;
+ if(q&&!(d.no+' '+(d.cu.company||'')+' '+(d.cu.name||'')+' '+(d.cu.phone||'')+' '+(d.branch||'')).toLowerCase().includes(q))return false;
+ return true;
+};
+const ohFill=()=>{
+ const L=db.docs.filter(d=>ohOk(d,OH.st,OH.ty,OH.q.toLowerCase()));
+ L.sort(OH.st==='done'||OH.st==='all'?(a,b)=>(b.seq||0)-(a.seq||0):(a,b)=>(a.due||'9').localeCompare(b.due||'9')||(b.seq||0)-(a.seq||0));
+ $('#lst').innerHTML=L.length?rowsHtml(L):'<div class="empty"><span>\uD83E\uDDF5</span><b>No orders here</b><small>Change the filter or start a new order.</small></div>';
+};
+const flRow=(items,cur,act,cnt)=>`<div class="fl">${items.map(([k,t])=>`<button class="${k===cur?'on':''}" data-act="${act}" data-id="${k}">${t}${cnt?` <em>${cnt(k)}</em>`:''}</button>`).join('')}</div>`;
+R.orders=()=>{
+ const MG=[['workshop','\uD83D\uDC77','Workshop board','Assign, cutting sheet, slips'],['tailors','\uD83E\uDDF5','Tailors','Add and manage tailors'],['garments','\uD83D\uDC54','Garment types','Rates and size charts'],['fabrics','\uD83E\uDDF6','Fabrics','Stock in metres'],['products','\uD83D\uDCE6','Items & products','Everything you can bill'],['clients','\uD83D\uDC65','Customers','Retail and bulk clients'],['set/orders','\u2699\uFE0F','Order settings','Defaults and numbering']];
+ app.innerHTML=`<h2>Orders</h2>
+ <div class="acts two"><div class="act c1" data-act="new" data-id="OD"><span>\u2702\uFE0F</span><div><b>Retail Order</b><small>One customer</small></div></div><div class="act c2" data-act="new" data-id="UO"><span>\uD83C\uDFE2</span><div><b>Bulk Order</b><small>Client with many staff</small></div></div></div>
+ ${flRow([['open','In progress'],['soon','Due in 7 days'],['ready','Ready'],['done','Delivered'],['all','All']],OH.st,'ohSt',k=>db.docs.filter(d=>ohOk(d,k,OH.ty,'')).length)}
+ ${flRow([['','All types'],['OD','Retail'],['UO','Bulk']],OH.ty,'ohTy')}
+ <input id="q" class="search" placeholder="Search number, name, phone" value="${esc(OH.q)}"><div id="lst"></div>
+ <h3 class="sec">Manage</h3><div class="mg">${MG.map(x=>`<div data-act="nav" data-id="${x[0]}"><span>${x[1]}</span><div><b>${x[2]}</b><small>${x[3]}</small></div></div>`).join('')}</div>`;
+ $('#q').oninput=e=>{OH.q=e.target.value;ohFill()};ohFill();
+};
+A.ohSt=k=>{OH.st=k;render()};
+A.ohTy=k=>{OH.ty=k;render()};
+
+/* ---------- Billing hub ---------- */
+const BH={ty:'',q:''},BT=['INV','NB','QT','PI','DN','RC','PO'];
+const bhFill=()=>{
+ const q=BH.q.toLowerCase(),L=db.docs.filter(d=>(BH.ty?d.type===BH.ty:BT.includes(d.type))&&(!q||(d.no+' '+(d.cu.company||'')+' '+(d.cu.name||'')).toLowerCase().includes(q)));
+ L.sort((a,b)=>b.date.localeCompare(a.date)||(b.seq||0)-(a.seq||0));
+ $('#lst').innerHTML=L.length?rowsHtml(L.slice(0,200)):'<div class="empty"><span>\uD83E\uDDFE</span><b>Nothing here yet</b><small>Use a + New button above.</small></div>';
+};
+R.billing=()=>{
+ const ym=today().slice(0,7),live=db.docs.filter(d=>d.status!=='Void');
+ const billed=live.filter(d=>isInv(d.type)&&d.date.startsWith(ym)).reduce((s,d)=>s+total(d),0);
+ const got=live.filter(d=>d.type==='RC'&&d.date.startsWith(ym)).reduce((s,d)=>s+(+d.amt||0),0);
+ const out=live.filter(d=>isInv(d.type)).reduce((s,d)=>s+bal(d),0);
+ const MG=[['clients','\uD83D\uDC65','Customers','Parties and branches'],['products','\uD83D\uDCE6','Items & products','Products, stitching, fabrics'],['terms','\uD83D\uDCDC','Terms & conditions','Printed on bills'],['reports','\uD83D\uDCCA','Reports','Registers, PDF and CSV'],['set/invoice','\u2699\uFE0F','Invoice settings','Numbers, design, tax']];
+ app.innerHTML=`<h2>Billing</h2>
+ <div class="sum"><div><b>${rupee(billed)}</b><small>Billed this month</small></div><div><b>${rupee(got)}</b><small>Received this month</small></div><div><b${out?' class="warn"':''}>${rupee(out)}</b><small>To collect</small></div></div>
+ <div class="bts">${BT.map(t=>`<div class="bt${BH.ty===t?' on':''}" data-act="bhTy" data-id="${t}"><span>${TYPES[t].ic}</span><b>${TYPES[t].n}</b><small>${db.docs.filter(d=>d.type===t).length} saved</small><button class="b sm pri" data-act="new" data-id="${t}">+ New</button></div>`).join('')}</div>
+ ${flRow([['','All bills']].concat(BH.ty?[[BH.ty,TYPES[BH.ty].n]]:[]),BH.ty,'bhTy')}
+ <input id="q" class="search" placeholder="Search number or name" value="${esc(BH.q)}"><div id="lst"></div>
+ <h3 class="sec">Manage</h3><div class="mg">${MG.map(x=>`<div data-act="nav" data-id="${x[0]}"><span>${x[1]}</span><div><b>${x[2]}</b><small>${x[3]}</small></div></div>`).join('')}</div>`;
+ $('#q').oninput=e=>{BH.q=e.target.value;bhFill()};bhFill();
+};
+A.bhTy=k=>{BH.ty=BH.ty===k?'':k;render()};
+
+/* ---------- Items: products + stitching (garment types) + fabrics in one list ---------- */
+const itemList=()=>{
+ const gs=db.biz.gstStitch!=null&&db.biz.gstStitch!==''?+db.biz.gstStitch:5,gf=db.biz.gstFabric!=null&&db.biz.gstFabric!==''?+db.biz.gstFabric:5;
+ return db.products.map(p=>({key:'p:'+p.id,grp:'Products',name:p.name,hsn:p.hsn||'',unit:p.unit||'Nos',rate:+p.rate||0,gst:+p.gst}))
+  .concat(db.garments.map(g=>({key:'g:'+g.id,grp:'Stitching (garment types)',name:'Stitching - '+g.name,hsn:'9988',unit:'Pcs',rate:+g.rate||0,gst:gs})))
+  .concat(db.fabrics.map(f=>({key:'f:'+f.id,grp:'Fabrics',name:'Fabric - '+f.name+(f.color?' ('+f.color+')':''),hsn:'',unit:'Mtr',rate:+f.price||0,gst:gf})));
+};
+const itemOpts=()=>{
+ const g={};itemList().forEach(x=>(g[x.grp]=g[x.grp]||[]).push(x));
+ return Object.entries(g).map(([k,v])=>`<optgroup label="${esc(k)}">${v.sort((a,b)=>a.name.localeCompare(b.name)).map(x=>`<option value="${esc(x.key)}">${esc(x.name)}</option>`).join('')}</optgroup>`).join('');
+};
+R.products=()=>{
+ app.innerHTML=`<div class="row"><h2>Items &amp; products</h2><button class="b pri" data-act="prodAdd">+ Add</button></div><p class="mut">Everything you can pick while billing. Stitching rates come from Garment types and fabric prices from Fabrics, so you never type them twice.</p><input id="q" class="search" placeholder="Search"><div id="lst"></div>`;
+ const row=(act,id,x,tag)=>`<div class="li" data-act="${act}" data-id="${esc(id)}"><div><b>${esc(x.name)}</b>${tag||''}<small>${x.hsn?'HSN/SAC '+esc(x.hsn)+' \u00B7 ':''}${esc(x.unit)} \u00B7 GST ${x.gst}%</small></div><div class="r"><b>\u20B9${n2(x.rate)}</b></div></div>`;
+ const fill=()=>{
+  const q=$('#q').value.toLowerCase(),m=x=>x.name.toLowerCase().includes(q),L=itemList();
+  const P=L.filter(x=>x.key[0]==='p'&&m(x)).sort((a,b)=>a.name.localeCompare(b.name)),G=L.filter(x=>x.key[0]==='g'&&m(x)),F=L.filter(x=>x.key[0]==='f'&&m(x)).sort((a,b)=>a.name.localeCompare(b.name));
+  const sh=id=>{const p=db.products.find(x=>x.id===id);return p&&p._cat?' <span class="tg">Shared</span>':''};
+  $('#lst').innerHTML=`<h3 class="sec">My products</h3>${P.map(x=>row('prodEdit',x.key.slice(2),x,sh(x.key.slice(2)))).join('')||'<p class="mut">None yet</p>'}
+  <h3 class="sec">Stitching <small class="mut">from Garment types</small></h3>${G.map(x=>row('garEdit',x.key.slice(2),x)).join('')||'<p class="mut">None</p>'}
+  <h3 class="sec">Fabrics <small class="mut">from Fabric inventory</small></h3>${F.map(x=>row('fabEdit',x.key.slice(2),x)).join('')||'<p class="mut">None</p>'}`;
+ };
+ $('#q').oninput=fill;fill();
+};
+A.prodFill=id=>{const p=itemList().find(x=>x.key===id);if(!p)return;$('#i_n').value=p.name;$('#i_h').value=p.hsn;$('#i_u').value=p.unit;if($('#i_r'))$('#i_r').value=p.rate;if($('#i_g'))$('#i_g').value=p.gst};
+
+/* ---------- Settings: hub + Profile / Invoice / Orders / Account / Data ---------- */
+const fld=(id,l,v,w2,t)=>`<label${w2?' class="w2"':''}>${l}<input id="${id}"${t?` type="${t}"`:''} value="${esc(v)}"></label>`;
+const back=()=>`<button class="b sm" data-act="nav" data-id="settings">\u2039 Settings</button>`;
+R.settings=()=>{
+ const a=hasCl()?CL.auth():null,b=db.biz;
+ const ROWS=[['set/profile','\uD83C\uDFEA','Profile',b.name||'Shop name, address, tax number, logo'],['set/invoice','\uD83E\uDDFE','Invoice settings','Numbers, design, tax, payment details, terms'],['set/orders','\u2702\uFE0F','Order settings','Measurements, delivery days, stitching defaults'],['set/account','\uD83D\uDC64','Account & phones',a?a.email:(hasCl()?'Not signed in':'Works in the installed app')],['set/data','\uD83D\uDCBE','Backup & data','Export, import, share the app']];
+ app.innerHTML=`<h2>Settings</h2><div class="mg one">${ROWS.map(x=>`<div data-act="nav" data-id="${x[0]}"><span>${x[1]}</span><div><b>${x[2]}</b><small>${esc(x[3])}</small></div><em>\u203A</em></div>`).join('')}</div><p class="mut" style="margin-top:14px">TailorBill v${APPV} \u00B7 data v${VER}</p>`;
+};
+const numRows=keys=>keys.map(t=>`<div class="g" style="grid-template-columns:1.3fr 1fr .8fr;margin-bottom:8px"><label>${TYPES[t].n} prefix<input id="n_p_${t}" value="${esc(db.seq[t].prefix)}"></label><label>Next no.<input id="n_n_${t}" type="number" value="${db.seq[t].next}"${syOn()?' disabled':''}></label><label>Digits<input id="n_d_${t}" type="number" min="1" max="8" value="${db.seq[t].pad}"></label></div>`).join('');
+const numSave=keys=>{
+ const ns={};
+ for(const t of keys){
+  const n=+$('#n_n_'+t).value,p=+$('#n_d_'+t).value;
+  if(!Number.isInteger(n)||n<=maxSeq(t)){toast(`${TYPES[t].n}: next no. must be above ${maxSeq(t)}`,1);return null}
+  if(!Number.isInteger(p)||p<1||p>8){toast(`${TYPES[t].n}: digits must be 1-8`,1);return null}
+  ns[t]={prefix:gv('n_p_'+t),next:n,pad:p};
+ }
+ return ns;
+};
+const INVK=['QT','INV','NB','PI','PO','DN','RC'],ORDK=['OD','UO'];
+R.set=a=>{
+ const b=db.biz,P={
+ profile:()=>`<div class="row"><h2>Profile</h2>${back()}</div><div class="card"><div class="g">
+  <div class="pv">Logo ${b.logo?`<img src="${b.logo}" height="40"> <button class="b sm del" data-act="rmLogo">Remove</button>`:''}<input type="file" accept="image/*" data-chg="logo"></div>
+  <div class="pv">Signature ${b.sign?`<img src="${b.sign}" height="40"> <button class="b sm del" data-act="rmSign">Remove</button>`:''}<input type="file" accept="image/*" data-chg="sign"></div>
+  ${fld('s_name','Business name',b.name,1)}${fld('s_email','Email',b.email)}${fld('s_phone','Phone',b.phone,0,'tel')}
+  <label class="w2">Address (up to 3 lines)<textarea id="s_addr" rows="3">${esc(b.addr)}</textarea></label>
+  ${fld('s_gl','Tax label (GSTIN / PAN / VAT)',b.gstLabel)}${fld('s_gstin','Tax number',b.gstin)}${fld('s_state','State name &amp; code (e.g. TAMIL NADU - 33)',b.state,1)}</div></div>
+  <button class="b pri big" data-act="setProfile">Save profile</button>`,
+ invoice:()=>`<div class="row"><h2>Invoice settings</h2>${back()}</div>
+  <div class="card"><h3>Look and tax</h3><div class="g" style="margin-top:10px">
+  <label>Default design<select id="s_tpl">${sel(b.defTpl||'1',TPL)}</select></label>
+  <label>Accent colour<input id="s_ac" type="color" value="${esc(b.accent||'#4f46e5')}"></label>
+  <label class="w2">Default tax<select id="s_tax">${sel(b.defTax||'CS',[['CS','GST: CGST + SGST'],['N','No GST']])}</select></label>
+  <label>Payment due after (days)<input id="s_due" type="number" inputmode="numeric" value="${b.dueDays||''}" placeholder="e.g. 15"></label>
+  <label class="w2">Payment instructions (bank / UPI)<textarea id="s_pay" rows="4">${esc(payOf(b))}</textarea></label></div></div>
+  <div class="card"><h3>Bill numbers</h3><p class="mut">Each type has its own series: GST bills and non-GST bills never share numbers. Numbers are given in order with no gaps. Bills can be voided, never deleted.${syOn()?' While sync is on, the cloud keeps the next number.':''}</p>${numRows(INVK)}</div>
+  <div class="mg one"><div data-act="nav" data-id="terms"><span>\uD83D\uDCDC</span><div><b>Terms &amp; conditions</b><small>${db.terms.length} saved</small></div><em>\u203A</em></div></div>
+  <button class="b pri big" data-act="setInvoice" style="margin-top:12px">Save invoice settings</button>`,
+ orders:()=>`<div class="row"><h2>Order settings</h2>${back()}</div>
+  <div class="card"><h3>Defaults for new orders</h3><div class="g" style="margin-top:10px">
+  <label>Delivery in (days)<input id="s_dd" type="number" inputmode="numeric" value="${b.delDays||''}" placeholder="e.g. 7"></label>
+  <label>Priority<select id="s_pri">${sel(b.defPri||'N',Object.entries(PRI))}</select></label>
+  <label>Low fabric alert (metres)<input id="s_ls" type="number" inputmode="decimal" value="${b.lowStock||5}"></label>
+  <label>GST on stitching %<select id="s_gs">${sel(b.gstStitch!=null&&b.gstStitch!==''?b.gstStitch:5,GR)}</select></label>
+  <label>GST on fabric %<select id="s_gf">${sel(b.gstFabric!=null&&b.gstFabric!==''?b.gstFabric:5,GR)}</select></label>
+  <label class="w2">Fallback measurement fields for custom garments (comma separated)<textarea id="s_mf" rows="2">${esc(b.mfields)}</textarea></label></div></div>
+  <div class="card"><h3>Order numbers</h3>${numRows(ORDK)}</div>
+  <div class="mg one">${[['garments','\uD83D\uDC54','Garment types','Rates, fields, size charts'],['fabrics','\uD83E\uDDF6','Fabrics','Stock and prices'],['tailors','\uD83E\uDDF5','Tailors','People who stitch']].map(x=>`<div data-act="nav" data-id="${x[0]}"><span>${x[1]}</span><div><b>${x[2]}</b><small>${x[3]}</small></div><em>\u203A</em></div>`).join('')}</div>
+  <button class="b pri big" data-act="setOrders" style="margin-top:12px">Save order settings</button>`,
+ account:()=>`<div class="row"><h2>Account &amp; phones</h2>${back()}</div>${window.cloudCard?cloudCard():''}`,
+ data:()=>`<div class="row"><h2>Backup &amp; data</h2>${back()}</div>
+  <div class="card"><h3>Backup &amp; move data</h3><p class="mut">Your data is kept on this phone. Export regularly, or share the backup file to move your data to another phone.</p><div class="bar"><button class="b" data-act="export">Export backup</button><button class="b" data-act="shareBackup">Share backup</button><label class="b" style="flex-direction:row;color:inherit;font-size:inherit">Import backup<input type="file" accept=".json,application/json" data-chg="import" hidden></label></div></div>
+  <div class="card"><h3>Share this app</h3><p class="mut">Paste the download link of the app here, then share the link or its QR code.</p>${fld('s_url','App link',b.appUrl||'',1)}
+  <div class="bar" style="margin-top:8px"><button class="b pri" data-act="shareApp">Share link</button><button class="b" data-act="showQr">Show QR</button></div><div id="qr"></div></div>`
+ };
+ if(!P[a])return go('#/settings');
+ app.innerHTML=P[a]();
+};
+A.appUrlSet=v=>{db.biz.appUrl=v.trim();save()};
+A.setProfile=()=>{
+ db.biz={...db.biz,name:gv('s_name'),email:gv('s_email'),phone:gv('s_phone'),addr:gv('s_addr'),gstLabel:gv('s_gl')||'GSTIN',gstin:gv('s_gstin').toUpperCase(),state:gv('s_state')};
+ if(save())toast('Profile saved');
+};
+A.setInvoice=()=>{
+ const ns=numSave(INVK);if(!ns)return;
+ db.biz={...db.biz,defTpl:$('#s_tpl').value,accent:$('#s_ac').value,defTax:$('#s_tax').value,dueDays:+$('#s_due').value||0,pay:$('#s_pay').value.trim()};
+ ['bank','acc','ifsc','upi'].forEach(k=>delete db.biz[k]);
+ db.seq=Object.assign({},db.seq,ns);
+ if(save())toast('Invoice settings saved');
+};
+A.setOrders=()=>{
+ const ns=numSave(ORDK);if(!ns)return;
+ db.biz={...db.biz,delDays:+$('#s_dd').value||0,defPri:$('#s_pri').value,lowStock:+$('#s_ls').value||5,gstStitch:+$('#s_gs').value,gstFabric:+$('#s_gf').value,mfields:$('#s_mf').value.trim()||MF};
+ db.seq=Object.assign({},db.seq,ns);
+ if(save())toast('Order settings saved');
+};
+
+/* keep the live status fresh */
+window.addEventListener('online',()=>{if(routeOf()==='dash')softRender()});
+window.addEventListener('offline',()=>{if(routeOf()==='dash')softRender()});
+setInterval(()=>{if(routeOf()==='dash')softRender()},60000);

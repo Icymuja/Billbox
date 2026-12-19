@@ -3,7 +3,7 @@
    Everyone else signs up with Google -> 7-day trial; the admin extends / revokes in the Admin tab.
    Each non-admin account has a private cloud space: accts/<email>. The admin's space is ws/main. */
 const CLOUD={on:true,ws:'main',staleDays:14,trialDays:7,maxPhones:2};
-const CL={AK:'invapp_auth',DK:'invapp_dev',busy:false,list:null,err:'',ctx:null};
+const CL={AK:'invapp_auth',DK:'invapp_dev',busy:false,list:null,err:'',ctx:null,view:'in',prof:{name:'',biz:'',phone:''}};
 CL.native=()=>!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
 CL.plug=n=>window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins[n];
 CL.auth=()=>{try{return JSON.parse(localStorage.getItem(CL.AK)||'null')}catch(e){return null}};
@@ -62,8 +62,11 @@ CL.signIn=async mode=>{
     ac=await CL.getAcct(email);
     if(!ac){
      if(mode!=='up')throw new Error('No account for this Google account yet. Tap "Create account" to start your free trial.');
-     const now=Date.now();ac={email,name:u.displayName||'',status:'trial',exp:now+CLOUD.trialDays*864e5,created:now};
-     await CL.race(FS.setDocument({reference:'accts/'+email,data:ac}),15000);
+     const now=Date.now(),pr=CL.prof||{};
+     ac={email,name:pr.name||u.displayName||'',status:'trial',exp:now+CLOUD.trialDays*864e5,created:now};
+     const full=Object.assign({},ac,pr.biz?{biz:pr.biz}:{},pr.phone?{phone:pr.phone}:{});
+     try{await CL.race(FS.setDocument({reference:'accts/'+email,data:full}),15000);ac=full}
+     catch(x){if(!CL.denied(x))throw x;await CL.race(FS.setDocument({reference:'accts/'+email,data:ac}),15000)} /* older rules: basic fields only */
     }
     if(!CL.okAcct(ac))throw new Error(CL.why(ac)+' Ask the admin to activate your account.');
     await CL.phoneLimit();
@@ -75,6 +78,7 @@ CL.signIn=async mode=>{
   }
   if(typeof SY!=='undefined')SY.owner(email);
   CL.setAuth({email,name:u.displayName||'',uid:u.uid,at:Date.now(),admin,exp:ac?ac.exp:0,status:ac?ac.status:'admin'});
+  const pr=CL.prof||{};if(mode==='up'&&pr.biz&&!db.biz.name){db.biz.name=pr.biz;db.biz.phone=db.biz.phone||pr.phone||'';save()}
  }catch(e){
   if(!/cancel/i.test(CL.msg(e)))CL.err=CL.msg(e);
  }
@@ -114,7 +118,7 @@ CL.load=async()=>{
  const FS=CL.plug('FirebaseFirestore');if(!FS||!CL.auth())return;
  try{const r=await CL.race(FS.getCollection({reference:CL.path('devices')}),12000);CL.list=r.snapshots.map(s=>({id:s.id,...s.data}))}
  catch(e){CL.list=[];CL.err=CL.msg(e)}
- if((location.hash.slice(2)||'dash')==='settings')render();
+ if(['settings','set'].includes(location.hash.slice(2).split('/')[0]))render();
 };
 CL.remove=async id=>{
  const FS=CL.plug('FirebaseFirestore');if(!FS)return;
@@ -123,7 +127,8 @@ CL.remove=async id=>{
 };
 CL.ago=t=>{if(!t)return 'never';const d=Math.floor((Date.now()-t)/864e5);return d<1?'today':d===1?'yesterday':d+' days ago'};
 
-/* ---- login / sign-up screen ---- */
+/* ---- login / sign-up screens ---- */
+const GLOGO='<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 CL.draw=()=>{
  const g=$('#gate');
  if(CL.expired()){const a=CL.auth();CL.err=CL.why({status:a.status,exp:a.exp})+' Ask the admin to activate your account.';CL.setAuth(null)}
@@ -132,17 +137,38 @@ CL.draw=()=>{
  document.body.classList.toggle('locked',need);
  if(!need){g.innerHTML='';if(CL.wasLocked){CL.wasLocked=0;render();CL.check();if(typeof SY!=='undefined')SY.boot()}return}
  CL.wasLocked=1;
- const d=CL.busy?' disabled':'';
- g.innerHTML=`<div class="gbox"><div class="glogo">\u2702\uFE0F</div><h1>TailorBill</h1>
-  <p>Bills, orders and tailoring in one app.</p>
-  ${CL.err?`<div class="gerr">${esc(CL.err)}</div>`:''}
-  <button class="b pri big" data-act="clIn"${d}>${CL.busy?'Please wait\u2026':'Log in with Google'}</button>
-  <div class="gor">New here?</div>
-  <button class="b big" data-act="clUp"${d}>Create account \u00B7 ${CLOUD.trialDays} days free</button>
-  <p class="mut">Needs internet to log in. After that the app works offline.</p></div>`;
+ const up=CL.view==='up',d=CL.busy?' disabled':'',p=CL.prof||{};
+ const err=CL.err?`<div class="gerr" role="alert"><span>\u26A0\uFE0F</span><div>${esc(CL.err)}</div></div>`:'';
+ const gb=(act,t)=>`<button class="gbtn" data-act="${act}"${d}>${CL.busy?'<span class="spin"></span>Please wait\u2026':GLOGO+'<span>'+t+'</span>'}</button>`;
+ g.innerHTML=`<div class="gw"><div class="gtop"><div class="glogo">\u2702\uFE0F</div><h1>TailorBill</h1><p>${up?'Create your account':'Welcome back'}</p></div>
+  <div class="gsheet">${up?`
+   <h2>Start your ${CLOUD.trialDays}-day free trial</h2>
+   <ul class="gfeat"><li>No card needed</li><li>Bills, orders and tailoring in one app</li><li>Works offline after the first login</li></ul>
+   ${err}
+   <label>Your name<input id="su_n" autocomplete="name" value="${esc(p.name)}" placeholder="e.g. Mujahid"></label>
+   <label>Business name<input id="su_b" value="${esc(p.biz)}" placeholder="e.g. ADDLI Uniforms"></label>
+   <label>Phone number<input id="su_p" type="tel" inputmode="tel" autocomplete="tel" value="${esc(p.phone)}" placeholder="10 digit mobile"></label>
+   ${gb('clUp','Sign up with Google')}
+   <p class="gsw">Already have an account? <a data-act="clShow" data-id="in">Log in</a></p>`:`
+   <h2>Log in</h2>
+   <p class="mut">Use the Google account you registered with.</p>
+   ${err}
+   ${gb('clIn','Log in with Google')}
+   <div class="gor"><span>New here?</span></div>
+   <button class="gbtn alt" data-act="clShow" data-id="up"${d}>Create account \u00B7 ${CLOUD.trialDays} days free</button>`}
+   <p class="mut gfoot">Internet is needed to log in. After that the app works offline.</p></div></div>`;
 };
+A.clShow=v=>{CL.view=v;CL.err='';CL.draw()};
 A.clIn=()=>CL.signIn('in');
-A.clUp=()=>CL.signIn('up');
+A.clUp=()=>{
+ const v=id=>(($('#'+id)||{}).value||'').trim();
+ CL.prof={name:v('su_n'),biz:v('su_b'),phone:v('su_p')};
+ if(CL.prof.name.length<2)CL.err='Enter your name.';
+ else if(CL.prof.biz.length<2)CL.err='Enter your business name.';
+ else if(!/^[+\d][\d\s-]{8,}$/.test(CL.prof.phone))CL.err='Enter a valid phone number.';
+ else return CL.signIn('up');
+ CL.draw();
+};
 A.clOut=()=>CL.signOut();
 A.clRef=()=>CL.load();
 A.clRm=id=>{if(id===CL.devId())return;if(confirm('Remove this phone? It will be asked to sign in again.'))CL.remove(id)};
@@ -190,7 +216,7 @@ R.admin=()=>{
  const rows=(CL.acs||[]).slice().sort((a,b)=>(b.created||0)-(a.created||0)).map((a,i)=>{
   const bd=a.status==='revoked'?['Revoked','er']:a.exp<=now?['Ended','er']:a.status==='trial'?['Trial','wa']:['Active','ok'];
   const line=a.status==='revoked'?'Stopped':a.exp>now?CL.left(a.exp)+' day(s) left \u00B7 ends '+CL.D(a.exp):'Ended '+CL.D(a.exp);
-  return `<div class="acct"><div><b>${esc(a.email||a.id)}</b> <span class="bdg ${bd[1]}">${bd[0]}</span><div class="mut">${esc(a.name||'')} ${a.name?'\u00B7 ':''}${line}</div></div>
+  return `<div class="acct"><div><b>${esc(a.email||a.id)}</b> <span class="bdg ${bd[1]}">${bd[0]}</span><div class="mut">${esc([a.name,a.biz,a.phone].filter(Boolean).join(' \u00B7 '))}${a.name||a.biz||a.phone?' \u00B7 ':''}${line}</div></div>
    <div class="dr2">${durSel('x'+i)}</div>
    <div class="bar"><button class="b sm pri" data-act="acSet" data-id="${esc(a.id)}" data-x="x${i}">Activate</button>${a.status!=='revoked'?`<button class="b sm del" data-act="acRev" data-id="${esc(a.id)}">Revoke</button>`:''}<button class="b sm" data-act="acPh" data-id="${esc(a.id)}">Reset phones</button></div></div>`}).join('');
  app.innerHTML=`<h2>Admin</h2>
