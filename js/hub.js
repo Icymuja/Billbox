@@ -87,28 +87,37 @@ A.ntAll=()=>{const r={};NT.items().forEach(i=>r[i.k]=1);NT.wr(r);render()};
 const UP={K:'invapp_upd',REPO:'Icymuja/Billbox'};
 UP.get=()=>{try{return JSON.parse(localStorage.getItem(UP.K)||'null')}catch(e){return null}};
 UP.newer=v=>{const a=String(v).split('.').map(Number),b=String(APPV).split('.').map(Number);for(let i=0;i<3;i++){const x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false};
+UP.http=async url=>{
+ const H=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.CapacitorHttp;
+ if(H&&H.request){
+  try{const r=await H.request({url,method:'GET',headers:{Accept:'application/vnd.github+json, application/json'},connectTimeout:10000,readTimeout:10000});let d=r.data;if(typeof d==='string'){try{d=JSON.parse(d)}catch(e){}}return{st:r.status,d}}
+  catch(e){UP.err='native http: '+String((e&&e.message)||e).slice(0,60)}
+ }
+ const r=await fetch(url,{headers:{Accept:'application/vnd.github+json, application/json'}});
+ return{st:r.status,d:await r.json()};
+};
 UP.check=async force=>{
- try{
-  const o=UP.get();if(!force&&o&&Date.now()-(o.at||0)<6*36e5)return;
-  const url='https://api.github.com/repos/'+UP.REPO+'/releases/latest';
-  let st,d;const H=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.CapacitorHttp;
-  if(H&&H.request){const r=await H.request({url,method:'GET',headers:{Accept:'application/vnd.github+json'},connectTimeout:8000,readTimeout:8000});st=r.status;d=r.data}
-  else{const r=await fetch(url,{headers:{Accept:'application/vnd.github+json'}});st=r.status;d=await r.json()}
-  if(typeof d==='string')d=JSON.parse(d);
-  if(st!==200||!d||!d.tag_name)return;
-  const m=/^v?(\d+\.\d+(?:\.\d+)?)/.exec(d.tag_name);if(!m)return;
-  const apk=(d.assets||[]).find(a=>/\.apk$/i.test(a.name));
-  localStorage.setItem(UP.K,JSON.stringify({v:m[1],tag:d.tag_name,url:apk?apk.browser_download_url:d.html_url,page:d.html_url,at:Date.now()}));
-  if(!document.hidden&&/^#\/(dash|notif)?$/.test(location.hash||'#/'))softRender&&softRender();
- }catch(e){}
+ const o=UP.get();if(!force&&o&&Date.now()-(o.at||0)<6*36e5)return;
+ let rec=null;UP.err='';
+ try{                      /* 1) the release itself (gives the APK link) */
+  const {st,d}=await UP.http('https://api.github.com/repos/'+UP.REPO+'/releases/latest');
+  const m=st===200&&d&&d.tag_name&&/^v?(\d+\.\d+(?:\.\d+)?)/.exec(d.tag_name);
+  if(m){const apk=(d.assets||[]).find(a=>/\.apk$/i.test(a.name));rec={v:m[1],tag:d.tag_name,url:apk?apk.browser_download_url:d.html_url,page:d.html_url}}
+  else UP.err='GitHub answered '+st;
+ }catch(e){UP.err=String((e&&e.message)||e).slice(0,80)}
+ if(!rec)try{              /* 2) fallback: version.json in the repo (no API limit) */
+  const {st,d}=await UP.http('https://raw.githubusercontent.com/'+UP.REPO+'/main/version.json?t='+Date.now());
+  if(st===200&&d&&d.v){const pg='https://github.com/'+UP.REPO+'/releases/latest';rec={v:String(d.v),tag:'v'+d.v,url:pg,page:pg}}
+ }catch(e){UP.err+=' | '+String((e&&e.message)||e).slice(0,60)}
+ if(rec){UP.err='';rec.at=Date.now();try{localStorage.setItem(UP.K,JSON.stringify(rec))}catch(e){}if(!document.hidden&&/^#\/(dash|notif)?$/.test(location.hash||'#/'))try{softRender()}catch(e){}}
 };
 R.update=()=>{
  const u=UP.get(),nw=u&&UP.newer(u.v);
- app.innerHTML=`<h2>App update</h2><div class="card"><p>Installed: <b>v${APPV}</b></p>${u?`<p>Latest: <b>v${esc(u.v)}</b></p>`:''}
+ app.innerHTML=`<h2>App update</h2><div class="card"><p>Installed: <b>v${APPV}</b></p>${u?`<p>Latest: <b>v${esc(u.v)}</b></p>`:''}${UP.err?`<p class="wn">Could not check: ${esc(UP.err)}</p>`:''}
  ${nw?`<p class="mut">Download the new APK and open it to install. Your data stays on the phone.</p><a class="b pri" href="${esc(u.url)}" target="_blank" rel="noopener">Download v${esc(u.v)}</a>`:'<p class="mut">You have the latest version.</p>'}
  <button class="b" style="margin-top:10px" data-act="upCheck">Check now</button></div>`;
 };
-A.upCheck=async()=>{await UP.check(1);toast('Checked');render()};
+A.upCheck=async()=>{toast('Checking\u2026');await UP.check(1);const u=UP.get();toast(UP.err?'Could not check: '+UP.err:u&&UP.newer(u.v)?'New version v'+u.v+' found':'You are up to date');render()};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')UP.check()});
 setTimeout(()=>UP.check(),4000);
 
