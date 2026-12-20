@@ -165,7 +165,7 @@ SY.listen=async()=>{
  await SY.watch(CL.path('records'),SY.st.pull||0,l=>SY.apply(l));
  if(CL.isAdmin())await SY.watch('catalog',SY.st.cpull||0,l=>SY.apply(l,'c'));
 };
-SY.catListen=async()=>{if(SY.catOn||!CL.auth()||CL.isAdmin())return;SY.catOn=1;await SY.watch('catalog',SY.st.cpull||0,l=>SY.applyCat(l))};
+SY.catListen=async()=>{if(SY.catOn||!CL.auth()||CL.isAdmin()||CL.isEmp&&CL.isEmp())return;SY.catOn=1;await SY.watch('catalog',SY.st.cpull||0,l=>SY.applyCat(l))};
 SY.unlisten=async()=>{const FS=CL.plug('FirebaseFirestore');if(FS)for(const id of SY.lids){try{await FS.removeSnapshotListener({callbackId:id})}catch(e){}}SY.lids=[];SY.catOn=0};
 
 /* --- one sync pass: number drafts, push changes --- */

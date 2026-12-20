@@ -37,6 +37,7 @@ const labModal=id=>{
  modal(`<h3>${id?'Edit':'New'} labour</h3><div class="g" style="margin-top:10px"><label class="w2">Name *<input id="t_n" value="${esc(t.name)}"></label><label>Phone<input id="t_p" type="tel" value="${esc(t.phone)}"></label>
  <label>Role<select id="t_r">${sel(t.role||roles()[0],roles().map(x=>[x,x]))}</select></label><label>Rate per piece (\u20B9)<input id="t_rt" type="number" inputmode="decimal" value="${t.rate||''}"></label>
  <label class="chk w2"><input type="checkbox" id="t_off"${t.off?' checked':''}><span>Inactive (hide from new assignments)</span></label></div>
+ ${typeof LB!=='undefined'?LB.card(Object.assign({id:id},t)):''}
  <div class="bar" style="margin-top:12px"><button class="b pri" data-act="tlSave" data-id="${id||''}">Save</button><button class="b" data-act="close">Cancel</button>${id?`<button class="b del" data-act="tlDel" data-id="${id}">Delete</button>`:''}</div>`);
 };
 {

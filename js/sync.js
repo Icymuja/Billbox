@@ -97,7 +97,7 @@ CL.signOut=async()=>{
 };
 /* on open / resume: re-check the account (expired or revoked) and this phone */
 CL.check=async()=>{
- const a=CL.auth();if(!a||!CL.native()||!CL.online())return;
+ const a=CL.auth();if(!a||a.emp||!CL.native()||!CL.online())return;   /* employees are checked in emp.js */
  const FS=CL.plug('FirebaseFirestore');if(!FS)return;
  try{
   if(a.admin===undefined){a.admin=await CL.probeAdmin(a);CL.setAuth(a);drawNav()}
@@ -139,6 +139,7 @@ CL.draw=()=>{
  document.body.classList.toggle('locked',need);
  if(!need){g.innerHTML='';if(CL.wasLocked){CL.wasLocked=0;render();CL.check();if(typeof SY!=='undefined')SY.boot()}return}
  CL.wasLocked=1;
+ if(CL.view==='emp'&&typeof EL!=='undefined'){g.innerHTML=EL.html();return}
  const up=CL.view==='up',d=CL.busy?' disabled':'',p=CL.prof||{};
  const err=CL.err?`<div class="gerr" role="alert"><span>\u26A0\uFE0F</span><div>${esc(CL.err)}</div></div>`:'';
  const gb=(act,t)=>`<button class="gbtn" data-act="${act}"${d}>${CL.busy?'<span class="spin"></span>Please wait\u2026':GLOGO+'<span>'+t+'</span>'}</button>`;
@@ -157,10 +158,11 @@ CL.draw=()=>{
    ${err}
    ${gb('clIn','Log in with Google')}
    <div class="gor"><span>New here?</span></div>
-   <button class="gbtn alt" data-act="clShow" data-id="up"${d}>Create account \u00B7 ${CLOUD.trialDays} days free</button>`}
+   <button class="gbtn alt" data-act="clShow" data-id="up"${d}>Create account \u00B7 ${CLOUD.trialDays} days free</button>
+   <p class="gsw">Working for someone? <a data-act="clShow" data-id="emp">Employee login</a></p>`}
    <p class="mut gfoot">Internet is needed to log in. After that the app works offline.</p></div></div>`;
 };
-A.clShow=v=>{CL.view=v;CL.err='';CL.draw()};
+A.clShow=v=>{CL.view=v;CL.err='';if(v==='emp'&&typeof EL!=='undefined'){EL.step='code';EL.err='';EL.busy=0}CL.draw()};
 A.clIn=()=>CL.signIn('in');
 A.clUp=()=>{
  const v=id=>(($('#'+id)||{}).value||'').trim();

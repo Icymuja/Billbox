@@ -54,6 +54,7 @@ NT.items=()=>{
   if(READY.includes(d.stage))add('rd:'+d.id+':'+d.stage,'in','\u2705','Ready to deliver: '+d.no,who(d),h);
  });
  if(typeof labOn==='function'&&labOn()){const n=db.asg.filter(a=>a.st==='D'&&(find(a.doc)||{}).status==='Open').length;if(n)add('ck:'+n,'in','\u2705',n+' completed assignment(s) to check','Verify the work','#/assign/chk')}
+ if(typeof LB!=='undefined'&&typeof labOn==='function'&&labOn())db.tailors.forEach(t=>{const s=t.code&&LB.st[t.code];if(!s||t.lg==='off')return;if(s.locked)add('lk:'+t.code,'er','\uD83D\uDD12',t.name+' is locked out','Open Labour and tap Unlock','#/tailors');else if(s.reset)add('rs:'+t.code,'wa','\uD83D\uDD11',t.name+' asked to reset PIN','Open Labour and approve','#/tailors')});
  const un=oo.reduce((s,d)=>s+(d.mlines||[]).filter(l=>!l.tl&&(+l.dv||0)<(+l.q||1)).length,0);
  if(un)add('un:'+un,'wa','\uD83D\uDC77',un+' piece(s) not given to a tailor','Open the workshop to assign them','#/workshop');
  live.filter(d=>isInv(d.type)).forEach(d=>{

@@ -28,6 +28,74 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // ---- labour: may the owner of a labourer use labour management? (admin always; others when the admin switched it on)
+    function ownerOk(o) {
+      return o == 'REPLACE_WITH_ADMIN_GMAIL@gmail.com'
+        || (activeAcct(o) && get(/databases/$(database)/documents/accts/$(o)).data.lab == true);
+    }
+    // ---- labour: is the signed-in person the labourer of this code, and is the login fully allowed?
+    function labOk(code) {
+      return request.auth != null
+        && request.auth.token.email == get(/databases/$(database)/documents/lab/$(code)).data.em
+        && get(/databases/$(database)/documents/labx/$(code)).data.uid == request.auth.uid
+        && get(/databases/$(database)/documents/labx/$(code)).data.active == true
+        && get(/databases/$(database)/documents/lab/$(code)).data.locked == false
+        && ownerOk(get(/databases/$(database)/documents/labx/$(code)).data.owner);
+    }
+    function ownsCode(code) {
+      return signedIn() && get(/databases/$(database)/documents/labx/$(code)).data.owner == mail();
+    }
+
+    // public status of an employee code (no names, no owner): lets the app count wrong PINs before login
+    match /lab/{code} {
+      allow get: if true;
+      allow create: if signedIn() && ownerOk(mail())
+        && getAfter(/databases/$(database)/documents/labx/$(code)).data.owner == mail();
+      allow update: if
+        // anyone: add exactly one wrong try (locks at 5)
+        (resource.data.locked == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fails', 'locked'])
+          && request.resource.data.fails == resource.data.fails + 1
+          && request.resource.data.locked == (request.resource.data.fails >= 5))
+        // anyone: ask the owner for a PIN reset
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reset'])
+          && request.resource.data.reset == true)
+        // the owner: unlock, reset, anything
+        || ownsCode(code)
+        // the labourer after a good login: clear the counter, or finish the first-time setup
+        || (request.auth != null && request.auth.token.email == resource.data.em
+          && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fails']) && request.resource.data.fails == 0)
+            || (resource.data.st == 'pending'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st'])
+              && request.resource.data.st == 'active')));
+      allow delete: if ownsCode(code);
+    }
+    // private record of a code: who owns it, which person, which login (uid)
+    match /labx/{code} {
+      allow read: if (signedIn() && resource.data.owner == mail())
+        || (request.auth != null && resource.data.uid != '' && resource.data.uid == request.auth.uid);
+      allow create: if signedIn() && ownerOk(mail()) && request.resource.data.owner == mail();
+      allow update: if (signedIn() && resource.data.owner == mail() && request.resource.data.owner == mail())
+        // first login: the labourer claims the code once
+        || (request.auth != null && resource.data.uid == ''
+          && request.auth.token.email == get(/databases/$(database)/documents/lab/$(code)).data.em
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid', 'claimedAt'])
+          && request.resource.data.uid == request.auth.uid);
+      allow delete: if signedIn() && resource.data.owner == mail();
+    }
+    // assignments as the labourer sees them (copy: no prices, no customer details)
+    match /lasg/{id} {
+      allow read: if (signedIn() && resource.data.owner == mail())
+        || (request.auth != null && labOk(resource.data.code));
+      allow create: if signedIn() && ownerOk(mail()) && request.resource.data.owner == mail();
+      allow update: if (signedIn() && resource.data.owner == mail() && request.resource.data.owner == mail())
+        // the labourer may only mark their own open task complete
+        || (request.auth != null && labOk(resource.data.code)
+          && resource.data.st == 'A' && request.resource.data.st == 'D'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'dAt', 'lnote']));
+      allow delete: if signedIn() && resource.data.owner == mail();
+    }
+
     // one document per person: status trial / active / revoked + expiry (ms)
     match /accts/{email} {
       allow read: if isAdmin() || (signedIn() && mail() == email);

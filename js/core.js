@@ -4,7 +4,7 @@
    Load order: core, docs, views, orders, reports, app
    Upgrade path: bump VER, add MIG[oldVer]=db=>{...}; bump the cache name in sw.js.
    ===================================================================== */
-const KEY='invapp_db',VER=6,APPV='3.12.1';
+const KEY='invapp_db',VER=6,APPV='3.13';
 const $=(s,r=document)=>r.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -88,7 +88,7 @@ const norm=d=>{
  return d;
 };
 let db;try{db=norm(JSON.parse(localStorage.getItem(KEY))||{})}catch(e){db=norm({})}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));if(typeof SY!=='undefined')SY.touch();return true}catch(e){toast('Storage full - export a backup',1);return false}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));if(typeof SY!=='undefined')SY.touch();if(typeof LB!=='undefined')LB.touch();return true}catch(e){toast('Storage full - export a backup',1);return false}};
 const syOn=()=>typeof SY!=='undefined'&&SY.on();
 const SY_off=()=>typeof SY!=='undefined'&&SY.needOnline();
 const find=id=>db.docs.find(d=>d.id===id);
