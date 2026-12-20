@@ -84,7 +84,7 @@ const ntRow=(i,rd)=>`<div class="nt ${i.lvl}${rd[i.k]?' rd':''}" data-act="ntOpe
 A.ntOpen=k=>{const it=NT.items().find(x=>x.k===k);if(!it)return render();const r=NT.rd();r[k]=1;NT.wr(r);go(it.h)};
 A.ntAll=()=>{const r={};NT.items().forEach(i=>r[i.k]=1);NT.wr(r);render()};
 /* ---------- App update check (GitHub release of the same repo) ---------- */
-const UP={K:'invapp_upd',REPO:'Icymuja/Billbox'};
+const UP={K:'invapp_upd',REPO:'Icymuja/tailorbill-releases'};
 UP.get=()=>{try{return JSON.parse(localStorage.getItem(UP.K)||'null')}catch(e){return null}};
 UP.newer=v=>{const a=String(v).split('.').map(Number),b=String(APPV).split('.').map(Number);for(let i=0;i<3;i++){const x=a[i]||0,y=b[i]||0;if(x!==y)return x>y}return false};
 UP.http=async url=>{
