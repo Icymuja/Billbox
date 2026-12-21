@@ -136,3 +136,5 @@ LB.listen=async()=>{
 LB.start=()=>{if(!LB.ok())return;LB.pull();LB.listen();LB.sync()};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(LB.start,800)});
 setTimeout(LB.start,3500);
+
+A.lbRetry=async()=>{LB.busy=0;LB.err='';await LB.sync();toast(LB.err?'Failed: '+LB.err:'Sent to labour phones',!!LB.err);if(routeOf()==='assign')R.assign()};

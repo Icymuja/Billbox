@@ -127,7 +127,7 @@ const asgLine=a=>{const d=find(a.doc),l=d&&d.mlines[a.li];return d&&l?{d,l}:null
 const asgRow=(a,btns,who)=>{
  const x=asgLine(a);if(!x)return '';
  return `<div class="asr"><div class="row" style="margin:0"><b>${esc(x.d.no)} \u00B7 ${esc(lnTitle(x.d,x.l))}</b><b>\u00D7${a.pcs}</b></div>
- <small>${who?esc(labName(a.lab))+' \u00B7 ':''}${esc(a.role)}${x.d.due?' \u00B7 due '+fd(x.d.due):''}${a.dAt&&a.st!=='A'?' \u00B7 done '+fd(a.dAt):''}${a.vAt?' \u00B7 verified '+fd(a.vAt):''}</small>${a.note?`<small>Note: ${esc(a.note)}</small>`:''}<div class="bar" style="margin-top:6px">${btns}</div></div>`;
+ <small>${who?esc(labName(a.lab))+' \u00B7 ':''}${esc(a.role)}${x.d.due?' \u00B7 due '+fd(x.d.due):''}${a.st==='A'&&x.d.due&&x.d.due<today()?' <b style="color:#b91c1c">\u00B7 OVERDUE</b>':''}${a.st==='A'?(LB.base&&LB.base[a.id]?' \u00B7 \uD83D\uDCE4 sent':' \u00B7 \u23F3 not sent yet'):''}${a.dAt&&a.st!=='A'?' \u00B7 done '+fd(a.dAt):''}${a.vAt?' \u00B7 verified '+fd(a.vAt):''}</small>${a.note?`<small>Note: ${esc(a.note)}</small>`:''}<div class="bar" style="margin-top:6px">${btns}</div></div>`;
 };
 const asTabs=()=>{
  const n=s=>db.asg.filter(a=>a.st===s&&activeOrd(a)).length;
@@ -154,7 +154,10 @@ R.assign=a=>{
   const L=db.asg.filter(x=>x.st==='V'&&activeOrd(x)).sort((a,b)=>(b.vAt||'').localeCompare(a.vAt||'')).slice(0,60);
   body=L.map(x=>`<div class="card">${asgRow(x,`<button class="b sm" data-act="asgUndo" data-id="${x.id}">Undo verify</button>`,1)}</div>`).join('')||'<div class="empty"><span>\uD83D\uDCCB</span><b>No verified work yet</b></div>';
  }
- app.innerHTML=`<div class="row"><h2>Assignments</h2></div>${asTabs()}${body}`;
+ const unsent=db.asg.filter(x=>x.st==='A'&&activeOrd(x)&&!(LB.base&&LB.base[x.id])&&LB.doc(x)).length;
+ const ban=LB.err?`<div class="gerr" role="alert"><span>\u26A0\uFE0F</span><div>Not delivered to labour phones: ${esc(LB.err)}<br><button class="b sm" data-act="lbRetry">Retry now</button></div></div>`:unsent?`<div class="card"><small>\u23F3 ${unsent} not sent yet.</small> <button class="b sm" data-act="lbRetry">Send now</button></div>`:'';
+ if(unsent&&!LB.err)LB.touch();
+ app.innerHTML=`<div class="row"><h2>Assignments</h2></div>${ban}${asTabs()}${body}`;
  if($('#q'))$('#q').oninput=e=>{AS.q=e.target.value;R.assign()};
  if($('#q')&&AS.q){const q=$('#q');q.focus();q.setSelectionRange(q.value.length,q.value.length)}
 };
