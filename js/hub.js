@@ -299,6 +299,7 @@ R.set=a=>{
  account:()=>`<div class="row"><h2>Account &amp; phones</h2>${back()}</div>${window.cloudCard?cloudCard():''}`,
  data:()=>`<div class="row"><h2>Backup &amp; data</h2>${back()}</div>
   <div class="card"><h3>Backup &amp; move data</h3><p class="mut">Your data is kept on this phone. Export regularly, or share the backup file to move your data to another phone.</p><div class="bar"><button class="b" data-act="export">Export backup</button><button class="b" data-act="shareBackup">Share backup</button><label class="b" style="flex-direction:row;color:inherit;font-size:inherit">Import backup<input type="file" accept=".json,application/json" data-chg="import" hidden></label></div></div>
+  ${typeof DV!=='undefined'?DV.card():''}
   <div class="card"><h3>Share this app</h3><p class="mut">Paste the download link of the app here, then share the link or its QR code.</p>${fld('s_url','App link',b.appUrl||'',1)}
   <div class="bar" style="margin-top:8px"><button class="b pri" data-act="shareApp">Share link</button><button class="b" data-act="showQr">Show QR</button></div><div id="qr"></div></div>`
  };
