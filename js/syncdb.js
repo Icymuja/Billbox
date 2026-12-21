@@ -68,7 +68,13 @@ SY.scan=()=>{
   else if(h!==b.h){if(!b.lu||b.cur!==h||b.del){b.lu=now;b.cur=h;delete b.del}}
   else{delete b.lu;delete b.cur;delete b.del}
  }
- for(const key in B){if(!R[key]){const b=B[key];if(b.h==null)delete B[key];else if(!b.del){b.del=1;b.lu=now}}}
+ for(const key in B){
+  if(R[key])continue;
+  const b=B[key],j=key.indexOf(':'),a=db[SK[key.slice(0,j)]];
+  /* the item still exists here but is now the admin's shared copy (same id): it is not deleted, just no longer mine */
+  if(a&&a.some(x=>x.id===key.slice(j+1)&&x._cat)){delete B[key];continue}
+  if(b.h==null)delete B[key];else if(!b.del){b.del=1;b.lu=now}
+ }
 };
 SY.pending=()=>Object.values(SY.st.base).filter(b=>b.lu).length;
 SY.push=async()=>{
