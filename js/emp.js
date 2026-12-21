@@ -166,7 +166,8 @@ setTimeout(()=>{if(EM.on())EM.start()},500);
 
 /* ---------- screens ---------- */
 const emDue=d=>d?`<span${d<today()?' class="wn"':''}>due ${fd(d)}</span>`:'';
-const emMs=x=>(x.ms&&x.ms.length)?`<div class="mc2">${x.ms.map(m=>`<div><small>${esc(Array.isArray(m)?m[0]:m.l)}</small><b>${esc(Array.isArray(m)?m[1]:m.v)}</b></div>`).join('')}</div>`:'';
+const emMsL=x=>{try{return x.msj?JSON.parse(x.msj):(x.ms||[])}catch(e){return[]}};
+const emMs=x=>emMsL(x).length?`<div class="mc2">${emMsL(x).map(m=>`<div><small>${esc(Array.isArray(m)?m[0]:m.l)}</small><b>${esc(Array.isArray(m)?m[1]:m.v)}</b></div>`).join('')}</div>`:'';
 R.mywork=()=>{
  const a=CL.auth(),L=EM.list.filter(x=>x.st==='A').sort((p,q)=>(p.due||'9').localeCompare(q.due||'9')||String(p.no).localeCompare(q.no)),pc=L.reduce((s,x)=>s+(+x.q||0),0);
  app.innerHTML=`<div class="row"><h2>My work</h2></div><p class="mut">${esc(a.name||'')}${a.role?' \u00B7 '+esc(a.role):''}</p>

@@ -96,7 +96,7 @@ LB.doc=a=>{
  const ms=[...f0.filter(f=>m[f]),...Object.keys(m).filter(f=>!f0.includes(f)&&m[f])].map(f=>({l:f,v:String(m[f])+sfx(l,m[f])}));
  return{code:t.code,owner:CL.mail(),no:d.no,g:(d.type==='UO'&&l.n?l.n+' - ':'')+l.i,
   sub:[l.fm==='S'?'Shop fabric: '+(l.f||''):l.fm==='G'?'Customer fabric'+(l.fd?': '+l.fd:''):(l.f||''),l.sz?'Size '+l.sz:''].filter(Boolean).join(' \u00B7 '),
-  ms,q:a.pcs,role:a.role,due:d.due||'',note:a.note||'',st:a.st,dAt:a.dAt||'',lnote:a.lnote||'',at:a.at||''};
+  msj:JSON.stringify(ms),q:a.pcs,role:a.role,due:d.due||'',note:a.note||'',st:a.st,dAt:a.dAt||'',lnote:a.lnote||'',at:a.at||''};
 };
 LB.bk=()=>LB.K+':'+CL.mail();
 LB.loadBase=()=>{try{LB.base=JSON.parse(localStorage.getItem(LB.bk())||'{}')}catch(e){LB.base={}}};

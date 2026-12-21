@@ -1,6 +1,6 @@
 {
   "name": "tailorbill",
-  "version": "3.14.4",
+  "version": "3.14.5",
   "private": true,
   "description": "TailorBill - invoicing, quotation and tailoring orders",
   "dependencies": {
