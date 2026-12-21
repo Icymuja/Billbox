@@ -65,10 +65,10 @@ const labOpts=role=>{
  return L.length?L.map(t=>`<option value="${t.id}">${esc(t.name)} \u00B7 ${esc(t.role||'')}</option>`).join(''):'<option value="">Add labour first</option>';
 };
 A.asgNew=(id,b)=>{
- const d=find(id);if(!d)return;
+ const d=find(id);if(!d&&b.dataset.l!=='g')return;
  if(!db.tailors.length)return toast('Add labour first (Orders \u203A Labour)',1);
- ASM.id=id;ASM.li=b.dataset.l;const r=roles()[0],one=ASM.li!=='all',l=one?d.mlines[+ASM.li]:null;
- modal(`<h3>Assign work</h3><p class="mut">${esc(d.no)} \u00B7 ${one?esc(lnTitle(d,l))+' \u00D7'+l.q:'all lines'}</p>
+ ASM.id=id;ASM.li=b.dataset.l;const r=roles()[0],grp=ASM.li==='g',one=!grp&&ASM.li!=='all',l=one?d.mlines[+ASM.li]:null;
+ modal(`<h3>Assign work</h3><p class="mut">${grp?'All '+esc(AS.gt||'garment')+' lines (filtered orders)':esc(d.no)+' \u00B7 '+(one?esc(lnTitle(d,l))+' \u00D7'+l.q:'all lines')}</p>
  <div class="g"><label>Role<select id="as_r" data-chg="asRole">${sel(r,roles().map(x=>[x,x]))}</select></label><label>Labour<select id="as_l">${labOpts(r)}</select></label>
  ${one?`<label>Pieces<input id="as_p" type="number" inputmode="numeric" value="${roleLeft(d,+ASM.li,r)}"></label>`:''}<label class="w2">Note (optional)<input id="as_n"></label></div>
  <p class="mut">${one?'Part of the pieces can go to one person and the rest to another.':'Every line gets its remaining pieces for this role.'}</p>
@@ -79,7 +79,16 @@ A.asRole=v=>{
  if($('#as_p')&&d)$('#as_p').value=roleLeft(d,+ASM.li,v);
 };
 A.asgGo=()=>{
- const d=find(ASM.id),role=$('#as_r').value,lab=$('#as_l').value,note=gv('as_n');
+ const role=$('#as_r').value,lab=$('#as_l').value,note=gv('as_n');
+ if(ASM.li==='g'){
+  if(!lab)return toast('Choose labour',1);
+  let n=0;
+  for(const x of asTargets()){const left=roleLeft(x.d,x.i,role);if(left<=0)continue;db.asg.push({id:uid(),doc:x.d.id,li:x.i,pcs:left,lab,role,st:'A',at:today(),note});n++}
+  if(!n)return toast('Nothing left to assign for this role',1);
+  if(save()){closeM();toast(n+' assignment'+(n>1?'s':'')+' created');render()}
+  return;
+ }
+ const d=find(ASM.id);
  if(!d||!lab)return toast('Choose labour',1);
  const idx=ASM.li==='all'?d.mlines.map((l,i)=>i):[+ASM.li];let n=0;
  for(const i of idx){
@@ -121,7 +130,11 @@ A.asgBack=id=>modal(`<h3>Send back</h3><p class="mut">The work returns to the la
 A.asgBackGo=id=>{const a=db.asg.find(x=>x.id===id);if(!a)return;a.st='A';a.note=gv('sb_n')||a.note||'';delete a.dAt;if(save()){closeM();render()}};
 
 /* ---------- Assignments board ---------- */
-const AS={tab:'ord',q:''};
+const AS={tab:'ord',q:'',gt:''};
+const asOpen=()=>{const q=AS.q.trim().toLowerCase();return db.docs.filter(d=>isOrd(d.type)&&d.status==='Open'&&(d.mlines||[]).length&&(!q||(d.no+' '+(d.cu.company||'')+' '+(d.cu.name||'')).toLowerCase().includes(q))).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')||a.no.localeCompare(b.no))};
+const asGarNames=()=>[...new Set(asOpen().flatMap(d=>d.mlines.map(l=>l.i)).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+const asTargets=()=>asOpen().flatMap(d=>d.mlines.map((l,i)=>({d,l,i})).filter(x=>!AS.gt||x.l.i===AS.gt));
+A.asGt=id=>{AS.gt=id==='-'?'':id;R.assign()};
 const activeOrd=a=>{const d=find(a.doc);return !!d&&d.status!=='Void'};
 const asgLine=a=>{const d=find(a.doc),l=d&&d.mlines[a.li];return d&&l?{d,l}:null};
 const asgRow=(a,btns,who)=>{
@@ -139,11 +152,15 @@ R.assign=a=>{
  if(a&&['ord','work','chk','ver'].includes(a))AS.tab=a;
  let body='';
  if(AS.tab==='ord'){
-  const q=AS.q.trim().toLowerCase();
-  const L=db.docs.filter(d=>isOrd(d.type)&&d.status==='Open'&&(d.mlines||[]).length&&(!q||(d.no+' '+(d.cu.company||'')+' '+(d.cu.name||'')).toLowerCase().includes(q))).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')||a.no.localeCompare(b.no));
-  body=`<input id="q" class="search" placeholder="Search order or customer" value="${esc(AS.q)}"><div id="aslst">${L.length?L.map(d=>`<div class="card"><div class="row" style="margin:0"><b>${esc(d.no)}</b><button class="b sm" data-act="asgNew" data-id="${d.id}" data-l="all">Assign all lines</button></div>
+  const gn=asGarNames();if(AS.gt&&!gn.includes(AS.gt))AS.gt='';
+  const L=asOpen().filter(d=>!AS.gt||d.mlines.some(l=>l.i===AS.gt));
+  const tg=asTargets(),tp=tg.reduce((s,x)=>s+x.l.q,0);
+  body=`<input id="q" class="search" placeholder="Search order or customer" value="${esc(AS.q)}">
+  <div class="chips"><button class="chip${AS.gt?'':' on'}" data-act="asGt" data-id="-">All garments</button>${gn.map(n=>`<button class="chip${AS.gt===n?' on':''}" data-act="asGt" data-id="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+  ${AS.gt&&tg.length?`<div class="bar"><button class="b pri" data-act="asgNew" data-id="" data-l="g">Assign all ${esc(AS.gt)} (${tg.length} line${tg.length>1?'s':''}, ${tp} pcs)</button></div>`:''}
+  <div id="aslst">${L.length?L.map(d=>`<div class="card"><div class="row" style="margin:0"><b>${esc(d.no)}</b><button class="b sm" data-act="asgNew" data-id="${d.id}" data-l="all">Assign all lines</button></div>
    <small>${esc(d.cu.company||d.cu.name)}${d.due?' \u00B7 due '+fd(d.due):''}</small>
-   ${d.mlines.map((l,i)=>{const m=db.asg.filter(x=>x.doc===d.id&&x.li===i);return `<div class="asr"><div class="row" style="margin:0"><span><b>${esc(lnTitle(d,l))}</b> \u00D7${l.q}</span><button class="b sm" data-act="asgNew" data-id="${d.id}" data-l="${i}">+ Assign</button></div>${m.length?`<div class="ac">${m.map(x=>`<span class="${x.st}">${STI[x.st]} ${esc(x.role)}: ${esc(labName(x.lab))} ${x.pcs}</span>`).join('')}</div>`:'<small>Not assigned</small>'}</div>`}).join('')}</div>`).join(''):'<div class="empty"><span>\u2702\uFE0F</span><b>No open orders</b><small>Orders appear here until delivered.</small></div>'}</div>`;
+   ${d.mlines.map((l,i)=>{if(AS.gt&&l.i!==AS.gt)return '';const m=db.asg.filter(x=>x.doc===d.id&&x.li===i);return `<div class="asr"><div class="row" style="margin:0"><span><b>${esc(lnTitle(d,l))}</b> \u00D7${l.q}</span><button class="b sm" data-act="asgNew" data-id="${d.id}" data-l="${i}">+ Assign</button></div>${m.length?`<div class="ac">${m.map(x=>`<span class="${x.st}">${STI[x.st]} ${esc(x.role)}: ${esc(labName(x.lab))} ${x.pcs}</span>`).join('')}</div>`:'<small>Not assigned</small>'}</div>`}).join('')}</div>`).join(''):'<div class="empty"><span>\u2702\uFE0F</span><b>No open orders</b><small>Orders appear here until delivered.</small></div>'}</div>`;
  }else if(AS.tab==='work'){
   const L=db.asg.filter(x=>x.st==='A'&&activeOrd(x)),by={};L.forEach(x=>(by[x.lab]=by[x.lab]||[]).push(x));
   body=`${L.length?'<div class="bar"><button class="b pri" data-act="sheetOpen">\uD83D\uDCC4 Work sheet (PDF)</button></div>':''}`+(Object.keys(by).map(k=>`<div class="card"><div class="row" style="margin:0"><b>${esc(labName(k))}</b><span>${by[k].reduce((s,x)=>s+x.pcs,0)} pcs</span></div>${by[k].map(x=>asgRow(x,`<button class="b sm pri" data-act="asgDone" data-id="${x.id}">Mark done</button><button class="b sm del" data-act="asgDel" data-id="${x.id}">Remove</button>`,0)).join('')}</div>`).join('')||'<div class="empty"><span>\uD83D\uDC77</span><b>No work in progress</b><small>Assign pieces from the Orders tab.</small></div>');

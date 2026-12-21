@@ -96,7 +96,7 @@ LB.doc=a=>{
  const ms=[...f0.filter(f=>m[f]),...Object.keys(m).filter(f=>!f0.includes(f)&&m[f])].map(f=>({l:f,v:String(m[f])+sfx(l,m[f])}));
  return{code:t.code,owner:CL.mail(),no:d.no,g:(d.type==='UO'&&l.n?l.n+' - ':'')+l.i,
   sub:[l.fm==='S'?'Shop fabric: '+(l.f||''):l.fm==='G'?'Customer fabric'+(l.fd?': '+l.fd:''):(l.f||''),l.sz?'Size '+l.sz:''].filter(Boolean).join(' \u00B7 '),
-  msj:JSON.stringify(ms),q:a.pcs,role:a.role,due:d.due||'',note:a.note||'',st:a.st,dAt:a.dAt||'',lnote:a.lnote||'',at:a.at||''};
+  msj:JSON.stringify(ms),gt:l.i||'',q:a.pcs,role:a.role,due:d.due||'',note:a.note||'',st:a.st,dAt:a.dAt||'',lnote:a.lnote||'',at:a.at||''};
 };
 LB.bk=()=>LB.K+':'+CL.mail();
 LB.loadBase=()=>{try{LB.base=JSON.parse(localStorage.getItem(LB.bk())||'{}')}catch(e){LB.base={}}};
@@ -111,7 +111,11 @@ LB.sync=async()=>{
   const ops=[],nb={};
   for(const id in want){nb[id]=want[id];if(LB.base[id]!==want[id])ops.push({type:'set',reference:'lasg/'+id,data:JSON.parse(want[id])})}
   for(const id in LB.base)if(!(id in want))ops.push({type:'delete',reference:'lasg/'+id});
-  for(let i=0;i<ops.length;i+=100)await CL.race(LB.fs().writeBatch({operations:ops.slice(i,i+100)}),20000);
+  for(const o of ops){
+   try{if(o.type==='delete')await CL.race(LB.fs().deleteDocument({reference:o.reference}),15000);else await CL.race(LB.fs().setDocument({reference:o.reference,data:o.data}),15000)}
+   catch(e){throw new Error((o.type==='delete'?'delete ':'send ')+o.reference+': '+CL.msg(e))}
+   const id=o.reference.slice(5);if(o.type==='delete')delete LB.base[id];else LB.base[id]=want[id];LB.saveBase();
+  }
   LB.base=nb;LB.saveBase();LB.err='';
  }catch(e){LB.err=CL.msg(e)}
  LB.busy=0;

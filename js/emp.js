@@ -168,18 +168,38 @@ setTimeout(()=>{if(EM.on())EM.start()},500);
 const emDue=d=>d?`<span${d<today()?' class="wn"':''}>due ${fd(d)}</span>`:'';
 const emMsL=x=>{try{return x.msj?JSON.parse(x.msj):(x.ms||[])}catch(e){return[]}};
 const emMs=x=>emMsL(x).length?`<div class="mc2">${emMsL(x).map(m=>`<div><small>${esc(Array.isArray(m)?m[0]:m.l)}</small><b>${esc(Array.isArray(m)?m[1]:m.v)}</b></div>`).join('')}</div>`:'';
+const EF={gt:'',from:'',q:''};
+const emFilt=L=>L.filter(x=>(!EF.gt||(x.gt||x.g)===EF.gt)&&(!EF.from||(x.at||x.dAt||'')>=EF.from)&&(!EF.q||(x.no+' '+x.g).toLowerCase().includes(EF.q.toLowerCase())));
+const emBar=L=>{
+ const gn=[...new Set(L.map(x=>x.gt||x.g).filter(Boolean))].sort((p,q)=>p.localeCompare(q));
+ return `<input id="ef_q" class="search" placeholder="Search order or garment" value="${esc(EF.q)}">
+ <div class="chips"><button class="chip${EF.gt?'':' on'}" data-act="efGt" data-id="-">All</button>${gn.map(n=>`<button class="chip${EF.gt===n?' on':''}" data-act="efGt" data-id="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+ <label class="mut" style="display:block;margin:6px 0">From date <input id="ef_d" type="date" value="${esc(EF.from)}" style="max-width:170px"></label>`;
+};
+const emBind=()=>{
+ if($('#ef_q'))$('#ef_q').oninput=e=>{EF.q=e.target.value;emLst()};
+ if($('#ef_d'))$('#ef_d').onchange=e=>{EF.from=e.target.value;emLst()};
+};
+let emLst=()=>{};
+A.efGt=id=>{EF.gt=id==='-'?'':id;try{render()}catch(e){}};
+/* one card per order (job order), pieces inside it */
+const emGroups=L=>{const by={};L.forEach(x=>(by[x.no]=by[x.no]||[]).push(x));return Object.keys(by).sort((p,q)=>(by[p][0].due||'9').localeCompare(by[q][0].due||'9')||p.localeCompare(q)).map(k=>({no:k,rows:by[k]}))};
 R.mywork=()=>{
- const a=CL.auth(),L=EM.list.filter(x=>x.st==='A').sort((p,q)=>(p.due||'9').localeCompare(q.due||'9')||String(p.no).localeCompare(q.no)),pc=L.reduce((s,x)=>s+(+x.q||0),0);
+ const a=CL.auth(),all=EM.list.filter(x=>x.st==='A'),L=emFilt(all),pc=L.reduce((s,x)=>s+(+x.q||0),0);
+ const draw=()=>{const L2=emFilt(EM.list.filter(x=>x.st==='A'));$('#emlst').innerHTML=emGroups(L2).map(g=>`<div class="card"><div class="row" style="margin:0"><b>${esc(g.no)}</b><small>${emDue(g.rows[0].due)}</small></div>
+  ${g.rows.map(x=>`<div class="asr"><div class="row" style="margin:0"><b>${esc(x.g)}</b><b>\u00D7${x.q}</b></div><small>${esc(x.role||'')}${x.sub?' \u00B7 '+esc(x.sub):''}${x.at?' \u00B7 assigned '+fd(x.at):''}</small>${x.note?`<small>Note: ${esc(x.note)}</small>`:''}${emMs(x)}
+  <button class="b pri" style="margin-top:8px" data-act="empDone" data-id="${x.id}">Mark complete</button></div>`).join('')}</div>`).join('')||'<div class="empty"><span>\uD83C\uDF89</span><b>No work assigned</b><small>New work appears here when your owner assigns it.</small></div>'};
  app.innerHTML=`<div class="row"><h2>My work</h2></div><p class="mut">${esc(a.name||'')}${a.role?' \u00B7 '+esc(a.role):''}</p>
  <div class="sum two"><div><b>${pc}</b><small>Pieces to do</small></div><div><b>${L.length}</b><small>Tasks</small></div></div>
- ${L.map(x=>`<div class="card"><div class="row" style="margin:0"><b>${esc(x.no)} \u00B7 ${esc(x.g)}</b><b>\u00D7${x.q}</b></div>
-  <small>${esc(x.role||'')} \u00B7 ${emDue(x.due)}${x.sub?' \u00B7 '+esc(x.sub):''}</small>${x.note?`<small>Note: ${esc(x.note)}</small>`:''}${emMs(x)}
-  <button class="b pri" style="margin-top:10px" data-act="empDone" data-id="${x.id}">Mark complete</button></div>`).join('')||'<div class="empty"><span>\uD83C\uDF89</span><b>No work assigned</b><small>New work appears here when your owner assigns it.</small></div>'}
+ ${emBar(all)}<div id="emlst"></div>
  <div class="bar" style="margin-top:14px"><button class="b" data-act="empRef">Refresh</button><button class="b del" data-act="empOut">Log out</button></div>`;
+ emLst=draw;draw();emBind();
 };
 R.mydone=()=>{
- const L=EM.list.filter(x=>x.st!=='A').sort((p,q)=>(q.dAt||'').localeCompare(p.dAt||'')).slice(0,80);
- app.innerHTML=`<h2>Completed</h2>${L.map(x=>`<div class="card"><div class="row" style="margin:0"><b>${esc(x.no)} \u00B7 ${esc(x.g)}</b><b>\u00D7${x.q}</b></div><small>${esc(x.role||'')} \u00B7 ${x.dAt?'done '+fd(x.dAt):''}</small><span class="badge ${x.st==='V'?'Paid':'Partial'}">${x.st==='V'?'Verified':'Waiting for check'}</span>${x.lnote?`<small>Your note: ${esc(x.lnote)}</small>`:''}</div>`).join('')||'<div class="empty"><span>\uD83D\uDCCB</span><b>Nothing completed yet</b></div>'}`;
+ const all=EM.list.filter(x=>x.st!=='A');
+ const draw=()=>{const L=emFilt(all).sort((p,q)=>(q.dAt||'').localeCompare(p.dAt||'')).slice(0,120);$('#emlst').innerHTML=L.map(x=>`<div class="card"><div class="row" style="margin:0"><b>${esc(x.no)} \u00B7 ${esc(x.g)}</b><b>\u00D7${x.q}</b></div><small>${esc(x.role||'')}${x.sub?' \u00B7 '+esc(x.sub):''} \u00B7 ${x.dAt?'done '+fd(x.dAt):''}</small>${emMs(x)}<span class="badge ${x.st==='V'?'Paid':'Partial'}">${x.st==='V'?'Verified':'Waiting for check'}</span>${x.lnote?`<small>Your note: ${esc(x.lnote)}</small>`:''}</div>`).join('')||'<div class="empty"><span>\uD83D\uDCCB</span><b>Nothing completed yet</b></div>'};
+ app.innerHTML=`<h2>Completed</h2>${emBar(all)}<div id="emlst"></div>`;
+ emLst=draw;draw();emBind();
 };
 A.empDone=id=>{
  const x=EM.list.find(y=>y.id===id);if(!x)return;
