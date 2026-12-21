@@ -82,6 +82,7 @@ const drawNav=()=>{const L=typeof EM!=='undefined'&&EM.on()?EM.nav:NAV.concat(ty
 drawNav();
 
 function render(){
+ if(typeof DR!=='undefined')DR.leave();
  closeM();LM=null;drawNav();
  const [p0,a]=location.hash.slice(2).split('/');
  if(typeof EM!=='undefined'&&EM.on()){      /* employee: only My work / Completed */

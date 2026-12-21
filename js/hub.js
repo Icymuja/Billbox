@@ -28,6 +28,8 @@ const tabOf=(p,a)=>{
  if(['billing','clients','products','terms','expenses','money'].includes(p))return 'billing';
  if(p==='reports'||p==='admin')return p;
  if(p==='settings'||p==='set'||p==='update')return 'settings';
+ if(p==='drafts')return a==='ord'?'orders':'billing';
+ if(p==='draft')return 'orders';
  if(p==='list'||p==='new')return isOrd(a)?'orders':'billing';
  if(p==='view'||p==='edit'){const d=find(a);return d&&isOrd(d.type)?'orders':'billing'}
  return 'dash';
@@ -183,7 +185,7 @@ const ohFill=()=>{
 };
 const flRow=(items,cur,act,cnt)=>`<div class="fl">${items.map(([k,t])=>`<button class="${k===cur?'on':''}" data-act="${act}" data-id="${k}">${t}${cnt?` <em>${cnt(k)}</em>`:''}</button>`).join('')}</div>`;
 R.orders=()=>{
- const MG=[['workshop','\uD83D\uDC77','Workshop board','Assign, cutting sheet, slips'],...(typeof labOn==='function'&&labOn()?[['assign','\uD83D\uDCCB','Assignments','Assign work, check and verify'],['tailors','\uD83E\uDDF5','Labour','People, roles and rates']]:[['tailors','\uD83E\uDDF5','Tailors','Add and manage tailors']]),['garments','\uD83D\uDC54','Garment types','Rates and size charts'],['fabrics','\uD83E\uDDF6','Fabrics','Stock in metres'],['products','\uD83D\uDCE6','Items & products','Everything you can bill'],['clients','\uD83D\uDC65','Customers','Retail and bulk clients'],['set/orders','\u2699\uFE0F','Order settings','Defaults and numbering']];
+ const MG=[['workshop','\uD83D\uDC77','Workshop board','Assign, cutting sheet, slips'],...(typeof labOn==='function'&&labOn()?[['assign','\uD83D\uDCCB','Assignments','Assign work, check and verify'],['tailors','\uD83E\uDDF5','Labour','People, roles and rates']]:[['tailors','\uD83E\uDDF5','Tailors','Add and manage tailors']]),['drafts/ord','\uD83D\uDCDD','Drafts',(typeof DR!=='undefined'?DR.list('ord').length:0)+' unfinished'],['garments','\uD83D\uDC54','Garment types','Rates and size charts'],['fabrics','\uD83E\uDDF6','Fabrics','Stock in metres'],['products','\uD83D\uDCE6','Items & products','Everything you can bill'],['clients','\uD83D\uDC65','Customers','Retail and bulk clients'],['set/orders','\u2699\uFE0F','Order settings','Defaults and numbering']];
  app.innerHTML=`<h2>Orders</h2>
  <div class="acts two"><div class="act c1" data-act="new" data-id="OD"><span>\u2702\uFE0F</span><div><b>Retail Order</b><small>One customer</small></div></div><div class="act c2" data-act="new" data-id="UO"><span>\uD83C\uDFE2</span><div><b>Bulk Order</b><small>Client with many staff</small></div></div></div>
  ${flRow([['open','In progress'],['soon','Due in 7 days'],['ready','Ready'],['done','Delivered'],['all','All']],OH.st,'ohSt',k=>db.docs.filter(d=>ohOk(d,k,OH.ty,'')).length)}
@@ -207,7 +209,7 @@ R.billing=()=>{
  const billed=live.filter(d=>isInv(d.type)&&d.date.startsWith(ym)).reduce((s,d)=>s+total(d),0);
  const got=payIn(ym+'-01',ym+'-31').reduce((s,x)=>s+x.amt,0);
  const out=live.filter(d=>isInv(d.type)).reduce((s,d)=>s+bal(d),0);
- const MG=[['clients','\uD83D\uDC65','Customers','Parties and branches'],['products','\uD83D\uDCE6','Items & products','Products, stitching, fabrics'],['terms','\uD83D\uDCDC','Terms & conditions','Printed on bills'],['expenses','\uD83E\uDDFE','Expenses','Rent, fabric, salary and more'],['money','\uD83D\uDCB9','Money summary','Received, spent and net'],['reports','\uD83D\uDCCA','Reports','Registers, PDF and CSV'],['set/invoice','\u2699\uFE0F','Invoice settings','Numbers, design, tax']];
+ const MG=[['clients','\uD83D\uDC65','Customers','Parties and branches'],['products','\uD83D\uDCE6','Items & products','Products, stitching, fabrics'],['terms','\uD83D\uDCDC','Terms & conditions','Printed on bills'],['drafts/bill','\uD83D\uDCDD','Drafts',(typeof DR!=='undefined'?DR.list('bill').length:0)+' unfinished'],['expenses','\uD83E\uDDFE','Expenses','Rent, fabric, salary and more'],['money','\uD83D\uDCB9','Money summary','Received, spent and net'],['reports','\uD83D\uDCCA','Reports','Registers, PDF and CSV'],['set/invoice','\u2699\uFE0F','Invoice settings','Numbers, design, tax']];
  app.innerHTML=`<h2>Billing</h2>
  <div class="sum"><div><b>${rupee(billed)}</b><small>Billed this month</small></div><div><b>${rupee(got)}</b><small>Received this month</small></div><div><b${out?' class="warn"':''}>${rupee(out)}</b><small>To collect</small></div></div>
  <div class="bts">${BT.map(t=>`<div class="bt${BH.ty===t?' on':''}" data-act="bhTy" data-id="${t}"><span>${TYPES[t].ic}</span><b>${TYPES[t].n}</b><small>${db.docs.filter(d=>d.type===t).length} saved</small><button class="b sm pri" data-act="new" data-id="${t}">+ New</button></div>`).join('')}</div>
@@ -222,8 +224,8 @@ A.bhTy=k=>{BH.ty=BH.ty===k?'':k;render()};
 const itemList=()=>{
  const gs=db.biz.gstStitch!=null&&db.biz.gstStitch!==''?+db.biz.gstStitch:5,gf=db.biz.gstFabric!=null&&db.biz.gstFabric!==''?+db.biz.gstFabric:5;
  return db.products.map(p=>({key:'p:'+p.id,grp:'Products',name:p.name,hsn:p.hsn||'',unit:p.unit||'Nos',rate:+p.rate||0,gst:+p.gst}))
-  .concat(db.garments.map(g=>({key:'g:'+g.id,grp:'Stitching (garment types)',name:'Stitching - '+g.name,hsn:'9988',unit:'Pcs',rate:+g.rate||0,gst:gs})))
-  .concat(db.fabrics.map(f=>({key:'f:'+f.id,grp:'Fabrics',name:'Fabric - '+f.name+(f.color?' ('+f.color+')':''),hsn:'',unit:'Mtr',rate:+f.price||0,gst:gf})));
+  .concat(gList().map(g=>({key:'g:'+g.id,grp:'Stitching (garment types)',name:'Stitching - '+g.name,hsn:'9988',unit:'Pcs',rate:+g.rate||0,gst:gs})))
+  .concat(fList().map(f=>({key:'f:'+f.id,grp:'Fabrics',name:'Fabric - '+f.name+(f.color?' ('+f.color+')':''),hsn:'',unit:'Mtr',rate:+f.price||0,gst:gf})));
 };
 const itemOpts=()=>{
  const g={};itemList().forEach(x=>(g[x.grp]=g[x.grp]||[]).push(x));

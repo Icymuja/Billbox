@@ -132,7 +132,7 @@ A.saveDoc=async()=>{
  d.applied=0;apply(d);
  if(isOrd(t)){saveWalkin(d);stockSwap(old,d)}
  if(old)db.docs[db.docs.findIndex(x=>x.id===d.id)]=d;else db.docs.push(d);
- if(save()){toast(`${TYPES[t].n} ${d.no} saved`);go('#/view/'+d.id)}
+ if(save()){if(typeof DR!=='undefined')DR.drop(d.id);toast(`${TYPES[t].n} ${d.no} saved`);go('#/view/'+d.id)}
 };
 
 /* ---------- Document view ---------- */

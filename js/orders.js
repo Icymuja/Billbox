@@ -7,6 +7,12 @@
    ===================================================================== */
 const mf=()=>String(db.biz.mfields||MF).split(/[,\n]/).map(x=>x.trim()).filter(Boolean);
 const pcs=d=>(d.mlines||[]).reduce((n,l)=>n+(+l.q||0),0);
+/* pickers: one entry per name (admin's shared copy wins), in A-Z order */
+const uniqBy=(a,k)=>{const s=new Set();return a.filter(x=>{const n=k(x);if(s.has(n))return false;s.add(n);return true})};
+const gKey=g=>String(g.name||'').trim().toLowerCase().replace(/\s+/g,' ');
+const fKey=f=>(String(f.name||'').trim()+'|'+String(f.color||'').trim()).toLowerCase().replace(/\s+/g,' ');
+const gList=()=>uniqBy(db.garments.slice().sort((a,b)=>(!!b._cat-!!a._cat)),gKey).sort((a,b)=>a.name.localeCompare(b.name));
+const fList=()=>uniqBy(db.fabrics.slice().sort((a,b)=>(!!b._cat-!!a._cat)),fKey).sort((a,b)=>a.name.localeCompare(b.name)||String(a.color||'').localeCompare(String(b.color||'')));
 const gOf=l=>db.garments.find(g=>g.id===l.gid)||db.garments.find(g=>g.name.toLowerCase()===String(l.i||'').toLowerCase())||null;
 const fabLabel=L=>{
  if(L.fm==='S'){const f=db.fabrics.find(x=>x.id===L.fid);return f?f.name+(f.color?' - '+f.color:''):''}
@@ -87,12 +93,12 @@ const lineDraw=()=>{
  modal(`<h3>${LM.i>=0?'Edit':'Add'} ${corp?'person / garment':'garment'}</h3>
  ${corp?`<label style="margin-top:10px">Name *<input data-lm="n" value="${esc(L.n)}" autocomplete="off" placeholder="Person name"></label><div class="g mg3" style="margin-top:8px"><label>Emp ID<input data-lm="eid" value="${esc(L.eid)}"></label><label>Department<input data-lm="dept" value="${esc(L.dept)}"></label><label>Designation<input data-lm="des" value="${esc(L.des)}"></label></div>`:''}
  <div class="row" style="margin-top:12px"><h3>Garment</h3><div class="qty"><span class="mut">Qty</span><button class="b sm" data-act="qtyDec">\u2212</button><input id="l_q" data-lm="q" type="number" inputmode="decimal" value="${L.q}"><button class="b sm" data-act="qtyInc">+</button></div></div>
- <div class="chips">${db.garments.map(x=>`<button class="chip${x.id===L.gid?' on':''}" data-act="lineGarment" data-id="${x.id}">${esc(x.name)}</button>`).join('')}<button class="chip${LM.custom&&!g?' on':''}" data-act="lineGarment" data-id="">+ Other</button></div>
+ <div class="chips">${gList().map(x=>`<button class="chip${x.id===L.gid?' on':''}" data-act="lineGarment" data-id="${x.id}">${esc(x.name)}</button>`).join('')}<button class="chip${LM.custom&&!g?' on':''}" data-act="lineGarment" data-id="">+ Other</button></div>
  ${!g&&LM.custom?`<label>Garment name *<input data-lm="i" value="${esc(L.i)}" placeholder="e.g. Safari suit"></label>`:''}
  ${!g&&!LM.custom?'<small>Choose a garment above</small>':''}
  <h3 style="margin:12px 0 6px">Fabric</h3>
  <div class="chips">${[['G','Fabric given'],['S','From our fabrics'],['N','Skip']].map(([k,t])=>`<button class="chip${L.fm===k?' on':''}" data-act="lineFm" data-id="${k}">${t}</button>`).join('')}</div>
- ${L.fm==='S'?`<div class="g"><label class="w2">Shop fabric<select data-chg="lineFab"><option value="">Select fabric\u2026</option>${db.fabrics.map(f=>`<option value="${f.id}"${f.id===L.fid?' selected':''}>${esc(f.name)}${f.color?' - '+esc(f.color):''} (${+(+f.stock||0).toFixed(2)} m)</option>`).join('')}</select></label><label>Length per piece (m)<input data-lm="fl" type="number" inputmode="decimal" value="${L.fl||''}"></label>${fab?`<small style="align-self:end;${need>(+fab.stock||0)?'color:#b91c1c':''}">\u20B9${n2(fab.price)}/m \u00B7 ${+(+fab.stock||0).toFixed(2)} m in stock${need?' \u00B7 needs '+(+need.toFixed(2))+' m':''}</small>`:''}</div>${db.fabrics.length?'':'<small>No fabrics in stock yet \u2013 add them under Fabrics.</small>'}`
+ ${L.fm==='S'?`<div class="g"><label class="w2">Shop fabric<select data-chg="lineFab"><option value="">Select fabric\u2026</option>${fList().map(f=>`<option value="${f.id}"${f.id===L.fid?' selected':''}>${esc(f.name)}${f.color?' - '+esc(f.color):''} (${+(+f.stock||0).toFixed(2)} m)</option>`).join('')}</select></label><label>Length per piece (m)<input data-lm="fl" type="number" inputmode="decimal" value="${L.fl||''}"></label>${fab?`<small style="align-self:end;${need>(+fab.stock||0)?'color:#b91c1c':''}">\u20B9${n2(fab.price)}/m \u00B7 ${+(+fab.stock||0).toFixed(2)} m in stock${need?' \u00B7 needs '+(+need.toFixed(2))+' m':''}</small>`:''}</div>${db.fabrics.length?'':'<small>No fabrics in stock yet \u2013 add them under Fabrics.</small>'}`
   :`<label>Fabric description / colour (optional)<input data-lm="fd" value="${esc(L.fd)}" placeholder="e.g. Navy blue linen"></label>`}
  <h3 style="margin:12px 0 6px">Measurements${L.sz?` <span class="badge Paid">${esc(L.sz)}</span>`:''} <span class="mut" style="text-transform:none">(${g?g.unit:'in'})</span></h3>
  ${g&&Object.keys(g.sizes||{}).length?`<div class="chips"><small style="align-self:center">Presets</small>${Object.keys(g.sizes).map(s=>`<button class="chip${L.sz===s?' on':''}" data-act="linePreset" data-id="${esc(s)}">${esc(s)}</button>`).join('')}</div>`:''}
@@ -195,7 +201,7 @@ const sizesText=g=>Object.entries(g.sizes||{}).map(([s,m])=>s+': '+Object.entrie
 const parseSizes=t=>{const o={};t.split('\n').forEach(line=>{const i=line.indexOf(':');if(i<1)return;const s=line.slice(0,i).trim(),m={};line.slice(i+1).split(',').forEach(p=>{const j=p.indexOf('=');if(j>0){const k=p.slice(0,j).trim(),v=p.slice(j+1).trim();if(k&&v)m[k]=v}});if(s&&Object.keys(m).length)o[s]=m});return o};
 R.garments=()=>{
  app.innerHTML=`<div class="row"><h2>Garment types</h2><button class="b pri" data-act="garAdd">+ Add</button></div><p class="mut">Stitching rate, measurement fields and standard size charts used when taking orders.</p>`+
- (db.garments.map(g=>`<div class="li" data-act="garEdit" data-id="${g.id}"><div><b>${esc(g.name)}</b>${g._cat?' <span class="tg">Shared</span>':''} <span class="badge Open">${esc(g.cat)}</span><small>Stitching \u20B9${n2(g.rate)} / pc \u00B7 ${Object.keys(g.sizes||{}).length} sizes \u00B7 ${esc(g.unit)}</small><small>${esc(g.fields.map(f=>f.l+(f.req?'*':'')).join(', '))}</small></div></div>`).join('')||'<p class="mut">No garments yet</p>');
+ (gList().map(g=>`<div class="li" data-act="garEdit" data-id="${g.id}"><div><b>${esc(g.name)}</b>${g._cat?' <span class="tg">Shared</span>':''} <span class="badge Open">${esc(g.cat)}</span><small>Stitching \u20B9${n2(g.rate)} / pc \u00B7 ${Object.keys(g.sizes||{}).length} sizes \u00B7 ${esc(g.unit)}</small><small>${esc(g.fields.map(f=>f.l+(f.req?'*':'')).join(', '))}</small></div></div>`).join('')||'<p class="mut">No garments yet</p>');
 };
 const garModal=id=>{
  const g=db.garments.find(x=>x.id===id)||{cat:'Top',rate:0,unit:'in',fields:[],sizes:{}};
@@ -213,6 +219,7 @@ A.garEdit=id=>{if(roCat(db.garments,id))return;garModal(id)};
 A.garSave=id=>{
  const g={id:id||uid(),name:gv('g_name'),cat:$('#g_cat').value,rate:+$('#g_rate').value||0,unit:$('#g_unit').value,fields:parseFields($('#g_fields').value),sizes:parseSizes($('#g_sizes').value)};
  if(!g.name)return toast('Garment name required',1);
+ if(db.garments.some(x=>x.id!==g.id&&gKey(x)===gKey(g)))return toast('A garment named "'+g.name+'" already exists',1);
  if(!g.fields.length)return toast('Add at least one measurement field',1);
  if(id)db.garments[db.garments.findIndex(x=>x.id===id)]=g;else db.garments.push(g);
  if(save()){closeM();render()}
@@ -222,7 +229,7 @@ A.garDel=id=>{if(confirm('Delete this garment type? Existing orders keep their m
 /* ---------- Fabric inventory ---------- */
 R.fabrics=()=>{
  app.innerHTML=`<div class="row"><h2>Fabric inventory</h2><button class="b pri" data-act="fabAdd">+ Add</button></div><p class="mut">Roll stock in metres. Orders using shop fabric reduce the stock automatically.</p><input id="q" class="search" placeholder="Search name, code or colour"><div id="lst"></div>`;
- const fill=()=>{const q=$('#q').value.toLowerCase();$('#lst').innerHTML=db.fabrics.filter(f=>(f.name+f.code+(f.color||'')).toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name)).map(f=>`<div class="li" data-act="fabEdit" data-id="${f.id}"><div style="display:flex;gap:10px;align-items:center"><span class="sw" style="background:${esc(f.swatch||'#cccccc')}"></span><div><b>${esc(f.name)}</b>${f._cat?' <span class="tg">Shared</span>':''}<small>${esc(f.code)} \u00B7 ${esc(f.cat||'')}${f.color?' \u00B7 '+esc(f.color):''}</small><small>${esc(f.comp||'')}</small></div></div><div class="r"><b style="color:${(+f.stock||0)>0?'#15803d':'#b91c1c'}">${+(+f.stock||0).toFixed(2)} m</b><small>\u20B9${n2(f.price)}/m</small></div></div>`).join('')||'<p class="mut">No fabrics yet</p>'};
+ const fill=()=>{const q=$('#q').value.toLowerCase();$('#lst').innerHTML=fList().filter(f=>(f.name+f.code+(f.color||'')).toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name)).map(f=>`<div class="li" data-act="fabEdit" data-id="${f.id}"><div style="display:flex;gap:10px;align-items:center"><span class="sw" style="background:${esc(f.swatch||'#cccccc')}"></span><div><b>${esc(f.name)}</b>${f._cat?' <span class="tg">Shared</span>':''}<small>${esc(f.code)} \u00B7 ${esc(f.cat||'')}${f.color?' \u00B7 '+esc(f.color):''}</small><small>${esc(f.comp||'')}</small></div></div><div class="r"><b style="color:${(+f.stock||0)>0?'#15803d':'#b91c1c'}">${+(+f.stock||0).toFixed(2)} m</b><small>\u20B9${n2(f.price)}/m</small></div></div>`).join('')||'<p class="mut">No fabrics yet</p>'};
  $('#q').oninput=fill;fill();
 };
 const fabModal=id=>{
@@ -244,6 +251,7 @@ A.fabSave=id=>{
  const f={id:id||uid(),code:gv('f_code'),cat:gv('f_cat'),name:gv('f_name'),color:gv('f_color'),swatch:$('#f_sw').value,comp:gv('f_comp'),stock:+$('#f_stock').value||0,price:+$('#f_price').value||0,notes:gv('f_notes')};
  if(!f.name||!f.code)return toast('Fabric code and name required',1);
  if(db.fabrics.some(x=>x.id!==f.id&&x.code.toLowerCase()===f.code.toLowerCase()))return toast('That fabric code already exists',1);
+ if(db.fabrics.some(x=>x.id!==f.id&&fKey(x)===fKey(f)))return toast('This fabric (name and colour) already exists',1);
  if(id)db.fabrics[db.fabrics.findIndex(x=>x.id===id)]=f;else db.fabrics.push(f);
  if(save()){closeM();render()}
 };
