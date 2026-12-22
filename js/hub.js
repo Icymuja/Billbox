@@ -367,6 +367,14 @@ A.ctFill=async()=>{
  set('c_name',c.name);set('c_company',c.company);set('c_phone',c.phone);set('c_email',c.email);set('c_addr',c.addr);
  toast('Contact added - check and save');
 };
+/* bulk order: contact -> new client popup (name and everything stay editable before saving) */
+A.ctClient=async()=>{
+ const c=await CT.pick();if(!c)return;
+ clientModal('',1);
+ const set=(id,v)=>{if(v&&$('#'+id))$('#'+id).value=v};
+ set('c_name',c.name);set('c_company',c.company);set('c_phone',c.phone);set('c_email',c.email);set('c_addr',c.addr);
+ toast('Contact added - check the name, then Save');
+};
 A.ctOrder=async()=>{
  const c=await CT.pick();if(!c||!ed)return;
  ed.cu=Object.assign({},ed.cu,{name:c.name||(ed.cu||{}).name||'',phone:c.phone||(ed.cu||{}).phone||''});

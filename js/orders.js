@@ -71,6 +71,7 @@ const ordEditor=()=>{
  const pri=`<div class="w2"><small>Priority</small><div class="chips">${Object.entries(PRI).map(([k,v])=>`<button class="chip${ed.pri===k?' on':''}" data-act="setPri" data-id="${k}">${v}</button>`).join('')}</div></div>`;
  const cust=corp?`
   <label class="w2">Client *<select data-chg="pickClient"><option value="">Select client\u2026</option>${clients}</select></label>
+  <div class="w2 bar" style="margin:0"><button class="b sm" data-act="clientNew">\u2795 New client</button>${CT.can()?'<button class="b sm" data-act="ctClient">\uD83D\uDCC7 Import from contacts</button>':''}</div>
   <div class="w2" id="cu"></div>${b?`<div class="w2">${b}</div>`:''}
   <label>Order date<input type="date" data-f="date" value="${esc(ed.date)}"></label>
   <label>Target delivery<input type="date" data-f="due" value="${esc(ed.due)}"></label>
@@ -142,8 +143,8 @@ const lineCommit=()=>{
  if(L.fm==='S'&&(!L.fid||!(L.fl>0))){toast('Choose the shop fabric and its length in metres',1);return null}
  {const cm=(g?g.unit:(L.u||'in'))==='cm';L.m=L.m||{};Object.keys(L.m).forEach(k=>{const v=mkClean(String(L.m[k]||''),cm?3:2);if(v)L.m[k]=v;else delete L.m[k]})}
  if(g){const miss=g.fields.find(f=>f.req&&!String((L.m||{})[f.l]||'').trim());if(miss){toast('Enter '+miss.l,1);return null}}
- const mxd=(g?g.unit:(L.u||'in'))==='cm'?3:2,bad=Object.entries(L.m||{}).find(([k,v])=>String(v).trim()&&!new RegExp('^\\d{1,'+mxd+'}$').test(String(v).trim()));
- if(bad){toast(bad[0]+': whole number, up to '+mxd+' digits (no decimal)',1);return null}
+ const mxd=(g?g.unit:(L.u||'in'))==='cm'?3:2,bad=Object.entries(L.m||{}).find(([k,v])=>String(v).trim()&&!new RegExp('^\\d{1,'+mxd+'}(\\.\\d{1,2})?$').test(String(v).trim()));
+ if(bad){toast(bad[0]+': up to '+mxd+' digits, decimals up to 2 places (e.g. 22.75)',1);return null}
  L.m=Object.fromEntries(Object.entries(L.m||{}).map(([k,v])=>[k,String(v).trim()]).filter(x=>x[1]));
  L.t=String(L.t||'').trim();['eid','dept','des'].forEach(k=>L[k]=String(L[k]||'').trim());L.fd=String(L.fd||'').trim();L.u=g?g.unit:(L.u||'in');L.f=fabLabel(L);
  delete L.ra;
