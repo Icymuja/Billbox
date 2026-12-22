@@ -35,7 +35,7 @@ document.addEventListener('change',e=>{const t=e.target;if(t.dataset.f&&t.type==
 window.addEventListener('resize',fit);
 
 /* ---------- Measurement typing: ##.## with auto-advance (inches: 2 digits, cm: 3) ----------
-   2 whole digits (no decimals) -> next field;
+   2 whole digits -> pause 550ms (type "." for decimals) -> next field; ".##" -> next at once;
    a 3rd digit spills into the next field; Enter / Tab / arrows move; last field -> Save button. */
 let mkT=null;
 const mkAll=()=>[...document.querySelectorAll('#modal input[data-mk]')];
@@ -44,19 +44,26 @@ const mkGo=(el,dir)=>{
  const a=mkAll(),n=a[a.indexOf(el)+dir];
  if(n){n.focus();n.select()}else if(dir>0){const b=$('#l_save');if(b){b.focus();b.scrollIntoView({block:'center'})}}
 };
-const mkClean=(s,mx)=>s.replace(/\D/g,'').slice(0,mx);   /* whole numbers only, no decimal point */
+const mkClean=(s,mx)=>{
+ s=s.replace(/[^\d.]/g,'');
+ const p=s.split('.');if(p.length>2)s=p[0]+'.'+p.slice(1).join('');
+ const i=s.indexOf('.');
+ return i<0?s.slice(0,mx):s.slice(0,i).slice(0,mx)+'.'+s.slice(i+1).slice(0,2);
+};
 const mkInput=t=>{
  clearTimeout(mkT);
- const mx=t.dataset.u==='cm'?3:2,raw=t.value.replace(/\D/g,'');
- if(raw.length>mx){                                        /* extra digit goes to the next field */
+ const mx=t.dataset.u==='cm'?3:2,raw=t.value;
+ if(new RegExp('^\\d{'+(mx+1)+'}$').test(raw)){          /* extra digit goes to the next field */
   const sp=raw.slice(mx);t.value=raw.slice(0,mx);LM.L.m[t.dataset.mk]=t.value;
   const a=mkAll(),n=a[a.indexOf(t)+1];
-  if(n){n.focus();n.value=sp.slice(0,mx);LM.L.m[n.dataset.mk]=n.value;try{n.setSelectionRange(n.value.length,n.value.length)}catch(e){}}else mkGo(t,1);
+  if(n){n.focus();n.value=sp;LM.L.m[n.dataset.mk]=sp;try{n.setSelectionRange(sp.length,sp.length)}catch(e){}}else mkGo(t,1);
   return;
  }
  const v=t.value=mkClean(raw,mx);
  LM.L.m[t.dataset.mk]=v;
- if(v.length===mx)mkT=setTimeout(()=>mkGo(t,1),250);
+ if(new RegExp('^\\d{0,'+mx+'}\\.\\d{2}$').test(v))mkGo(t,1);
+ else if(new RegExp('^\\d{'+mx+'}$').test(v))mkT=setTimeout(()=>mkGo(t,1),550);
+ else if(new RegExp('^\\d{1,'+mx+'}\\.\\d$').test(v))mkT=setTimeout(()=>mkGo(t,1),850);
 };
 /* tapping a filled field selects it so the next digits replace it (select must be synchronous, or fast typing loses a digit) */
 document.addEventListener('focusin',e=>{if(e.target.dataset&&e.target.dataset.mk!==undefined){try{e.target.select()}catch(x){}}});
