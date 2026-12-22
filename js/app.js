@@ -17,6 +17,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{const a=e.target.dataset.chg;if(a&&A[a])A[a](e.target.value,e.target)});
 document.addEventListener('input',e=>{
  const t=e.target,ds=t.dataset;
+ if(t.id==='i_find'&&A.itemFind){A.itemFind(t.value);return}
  if(ds.lm&&LM){                                  /* line modal field */
   const k=ds.lm,v=t.value;
   LM.L[k]=/^(q|fl|r|g)$/.test(k)?(+v||0):v;

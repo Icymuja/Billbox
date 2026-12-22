@@ -161,15 +161,139 @@ VO.ui=()=>{
  l.innerHTML=VO.log.map(x=>`<div>${esc(x)}</div>`).join('');
  const c=$('#vo_c');if(c)c.textContent=VO.cnt+' saved';
 };
+VO.perm=async()=>{
+ const SR=VO.P('SpeechRecognition');
+ try{
+  const av=await SR.available();if(av&&av.available===false){toast('Speech recognition is not available on this phone',1);return false}
+  const p=await SR.requestPermissions();
+  if(p&&p.speechRecognition&&p.speechRecognition!=='granted'){toast('Allow the microphone permission to use voice entry',1);return false}
+ }catch(e){toast('Voice setup failed: '+String((e&&e.message)||e).slice(0,70),1);return false}
+ return true;
+};
+/* ================= LIVE MODE: no questions, no spoken replies; words appear on screen while you talk ================= */
+const VSTRICT=new Set(['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty','thirty','forty','fourty','fifty','sixty','seventy','eighty','ninety','point','half']);
+VO.fresh=()=>({name:'',g:VO.last||null,vals:{},fi:0,warn:''});
+VO.flds=g=>g?g.fields.map(f=>f.l):[];
+VO.content=(S,w,gl)=>{
+ S.warn='';
+ if(/\b(undo|go back|delete last)\b/.test(w)){const k=VO.flds(S.g)[S.fi-1];if(k){delete S.vals[k];S.fi--}return}
+ const ch=S.g&&VO.change(w,VO.flds(S.g),S.g.unit==='cm');
+ if(ch){S.vals[ch.f]=ch.v;return}
+ let toks=w.replace(/^\s*name\s+/,' ').trim().split(/\s+/).filter(Boolean);
+ const isNum=t=>/^\d/.test(t)||VSTRICT.has(t);
+ let gi=-1,gg=null;
+ toks.forEach((t,i)=>{if(gi<0&&!isNum(t)&&vn(t).length>=3){const g=VO.match([t],gl);if(g){gi=i;gg=g}}});
+ let ni=toks.findIndex(isNum);
+ const cut=[gi,ni].filter(x=>x>=0);
+ const nameEnd=cut.length?Math.min(...cut):toks.length;
+ if(!S.name&&nameEnd>0)S.name=VO.title(toks.slice(0,nameEnd).join(' '));
+ if(gg){if(!S.g||S.g.id!==gg.id){S.g=gg;S.vals={};S.fi=0}}
+ const numStart=ni>=0?ni:toks.length;
+ if(numStart<toks.length){
+  if(!S.g){S.warn='Say the garment first';return}
+  const fl=VO.flds(S.g),r=VO.nums(toks.slice(numStart).join(' '),S.g.unit==='cm');
+  r.vals.forEach(v=>{const p=v.split('.');if(p[0].length>(S.g.unit==='cm'?3:2)||(p[1]||'').length>2||!p[0]){S.warn='Say numbers slowly';return}if(S.fi<fl.length){S.vals[fl[S.fi]]=v;S.fi++}});
+ }
+};
+/* returns the actions (next / finish) found in the sentence; stopAtAct = preview only up to the first one */
+VO.apply=(S,text,stopAtAct)=>{
+ const gl=gList(),acts=[];
+ const parts=String(text||'').toLowerCase().split(/\b(next person|next one|next|finish|finished|done)\b/);
+ for(const p of parts){
+  const w=p.trim();if(!w)continue;
+  if(/^(next person|next one|next)$/.test(w)){acts.push('next');if(stopAtAct)break;continue}
+  if(/^(finish|finished|done)$/.test(w)){acts.push('finish');if(stopAtAct)break;continue}
+  VO.content(S,w,gl);
+ }
+ return acts;
+};
+VO.ready=S=>!!(S.name&&S.g&&!S.g.fields.some(f=>f.req&&!S.vals[f.l]));
+VO.liveSave=()=>{
+ const S=VO.L;
+ if(!S.name){S.warn='Say the name first';return false}
+ if(!S.g){S.warn='Say the garment';return false}
+ const miss=S.g.fields.filter(f=>f.req&&!S.vals[f.l]).map(f=>f.l);
+ if(miss.length){S.warn='Missing: '+miss.join(', ');return false}
+ if(!VO.save(S.name,S.g,Object.assign({},S.vals))){S.warn='Could not save';return false}
+ VO.L=VO.fresh();return true;
+};
+VO.commit=text=>{
+ const acts=VO.apply(VO.L,text,false);
+ for(const a of acts){
+  if(a==='next'){VO.liveSave()}
+  else if(a==='finish'){if(VO.L.name||Object.keys(VO.L.vals).length)VO.liveSave();VO.on=0;try{VO.P('SpeechRecognition').stop()}catch(e){}}
+ }
+ VO.draw(VO.L);
+};
+VO.draw=S=>{
+ const n=$('#vl_n');if(!n)return;
+ if(document.activeElement!==n)n.value=S.name;
+ const gl=gList();
+ $('#vl_g').innerHTML=gl.map(g=>`<button class="chip${S.g&&S.g.id===g.id?' on':''}" data-act="voGar" data-id="${g.id}">${esc(g.name)}</button>`).join('');
+ const fl=S.g?S.g.fields:[];
+ $('#vl_f').innerHTML=fl.map((f,i)=>`<label class="${i===S.fi?'vnext':''}">${esc(f.l)}${f.req?' *':''}<input data-vf="${esc(f.l)}" inputmode="decimal" value="${esc(S.vals[f.l]||'')}" placeholder="${i===S.fi?'\u2026':''}"></label>`).join('')||'<p class="mut">Say the garment</p>';
+ $('#vl_w').textContent=S.warn||'';
+ const s=$('#vo_s');if(s)s.textContent=VO.on?'\uD83C\uDFA4 Listening\u2026':'Stopped';
+ const c=$('#vo_c');if(c)c.textContent=VO.cnt+' saved';
+};
+VO.partial=t=>{
+ VO.cur=t;
+ const S=JSON.parse(JSON.stringify(VO.L));S.g=VO.L.g;   /* preview on a copy */
+ VO.apply(S,t,true);VO.draw(S);
+ const x=$('#vl_t');if(x)x.textContent=t;
+ clearTimeout(VO.idle);
+ VO.idle=setTimeout(()=>{try{VO.P('SpeechRecognition').stop()}catch(e){}},VO.quiet||1000);   /* short pause = sentence finished, do not wait for the phone's slow timeout */
+};
+VO.stopped=()=>{clearTimeout(VO.idle);if(VO.wake){const w=VO.wake;VO.wake=null;w()}};
+VO.loop=async()=>{
+ const SR=VO.P('SpeechRecognition');let errs=0;
+ const h1=await SR.addListener('partialResults',e=>{const m=e&&e.matches&&e.matches[0];if(m!==undefined)VO.partial(String(m))});
+ const h2=await SR.addListener('listeningState',e=>{if(e&&e.status==='stopped')VO.stopped()});
+ try{
+  while(VO.on){
+   VO.cur='';
+   try{await SR.start({language:'en-IN',maxResults:1,partialResults:true,popup:false});errs=0}
+   catch(e){if(++errs>=4){toast('Microphone problem: '+String((e&&e.message)||e).slice(0,60),1);break}await new Promise(r=>setTimeout(r,300));continue}
+   await Promise.race([new Promise(r=>{VO.wake=r}),new Promise(r=>setTimeout(r,20000))]);
+   VO.wake=null;clearTimeout(VO.idle);
+   if(VO.cur){const t=VO.cur;VO.cur='';VO.commit(t);const x=$('#vl_t');if(x)x.textContent=''}
+   await new Promise(r=>setTimeout(r,VO.gap!=null?VO.gap:60));
+  }
+ }catch(e){}
+ try{h1.remove();h2.remove()}catch(e){}
+ VO.on=0;VO.draw(VO.L);
+};
 A.voStart=async()=>{
  if(!ed||ed.type!=='UO')return;
  if(!VO.can())return toast('Voice entry works in the installed app only',1);
- const SR=VO.P('SpeechRecognition');
- try{
-  const av=await SR.available();if(av&&av.available===false)return toast('Speech recognition is not available on this phone',1);
-  const p=await SR.requestPermissions();
-  if(p&&p.speechRecognition&&p.speechRecognition!=='granted')return toast('Allow the microphone permission to use voice entry',1);
- }catch(e){return toast('Voice setup failed: '+String((e&&e.message)||e).slice(0,70),1)}
+ if(!db.garments.length)return toast('Add garment types first',1);
+ if(!await VO.perm())return;
+ VO.on=1;VO.cnt=0;VO.last=null;VO.L=VO.fresh();
+ modal(`<h3>\uD83C\uDFA4 Voice entry <small>(testing)</small></h3>
+ <p class="mut">Just talk: <b>name, garment, then the numbers</b> - for example "Mujahid shirt 22 22.5 32 40". Say <b>next</b> for the next person, <b>finish</b> when done. Tap any box to type a correction.</p>
+ <div class="card"><div class="row" style="margin:0"><b id="vo_s">Starting\u2026</b><small id="vo_c">0 saved</small></div><div id="vl_t" style="font-size:18px;min-height:26px;margin-top:6px"></div><div id="vl_w" style="color:var(--er);font-weight:600"></div></div>
+ <label>Name<input id="vl_n" autocomplete="off"></label>
+ <div class="chips" id="vl_g" style="margin:8px 0"></div><div class="g mg3" id="vl_f"></div>
+ <div class="bar" style="margin-top:10px"><button class="b pri" data-act="voNext">Save &amp; next person</button><button class="b del" data-act="voStop">Finish</button></div>
+ <div class="bar"><button class="b sm" data-act="voMic">\u23EF Pause / resume mic</button><button class="b sm" data-act="voGuidedGo">Guided mode (asks questions)</button></div>`);
+ VO.draw(VO.L);VO.loop();
+};
+document.addEventListener('input',e=>{
+ const t=e.target;if(!t||!VO.L||!VO.on&&!$('#vl_n'))return;
+ if(t.id==='vl_n'){VO.L.name=t.value}
+ else if(t.dataset&&t.dataset.vf!==undefined){const v=mkClean(t.value,VO.L.g&&VO.L.g.unit==='cm'?3:2);if(v!==t.value)t.value=v;if(v)VO.L.vals[t.dataset.vf]=v;else delete VO.L.vals[t.dataset.vf];VO.L.fi=VO.flds(VO.L.g).findIndex(k=>!VO.L.vals[k]);if(VO.L.fi<0)VO.L.fi=VO.flds(VO.L.g).length}
+});
+A.voGar=id=>{const g=db.garments.find(x=>x.id===id);if(g&&VO.L){VO.L.g=g;VO.L.vals={};VO.L.fi=0;VO.draw(VO.L)}};
+A.voNext=()=>{if(VO.liveSave())toast('Saved');VO.draw(VO.L)};
+A.voMic=()=>{
+ if(VO.on){VO.on=0;try{VO.P('SpeechRecognition').stop()}catch(e){}VO.draw(VO.L)}
+ else{VO.on=1;VO.draw(VO.L);VO.loop()}
+};
+A.voGuidedGo=async()=>{VO.on=0;try{await VO.P('SpeechRecognition').stop()}catch(e){}closeM();setTimeout(()=>A.voGuided(),150)};
+A.voGuided=async()=>{
+ if(!ed||ed.type!=='UO')return;
+ if(!VO.can())return toast('Voice entry works in the installed app only',1);
+ if(!await VO.perm())return;
  if(!db.garments.length)return toast('Add garment types first',1);
  VO.on=1;VO.cnt=0;VO.log=[];VO.last=null;
  modal(`<h3>\uD83C\uDFA4 Voice entry <small>(testing)</small></h3><p class="mut">Say the name, then the garment, then the measurements in order. Say <b>finish</b> when done.</p>
@@ -178,7 +302,7 @@ A.voStart=async()=>{
  VO.ui();VO.run();
 };
 A.voStop=async()=>{
- VO.on=0;
+ VO.on=0;clearTimeout(VO.idle);if(VO.L&&(VO.L.name&&VO.ready(VO.L)))VO.liveSave();
  try{await VO.P('SpeechRecognition').stop()}catch(e){}
  try{await VO.P('TextToSpeech').stop()}catch(e){}
  closeM();if(ed)try{drawItems()}catch(e){}

@@ -87,12 +87,19 @@ A.rcInv=id=>{
 };
 A.termPick=id=>{const x=db.terms.find(t=>t.id===id);if(x){ed.terms=x.text;$('[data-f=terms]').value=x.text}};
 A.itemNew=()=>itemModal(-1);
+A.itemFind=q=>{
+ q=String(q||'').toLowerCase().trim();const r=$('#i_res');if(!r)return;
+ if(!q){r.innerHTML='';return}
+ r.innerHTML=itemList().filter(x=>x.name.toLowerCase().includes(q)).slice(0,12).map(x=>`<button class="chip" data-act="prodPick" data-id="${esc(x.key)}">${esc(x.name)} \u00B7 \u20B9${n2(x.rate)}</button>`).join('')||'<small>No match - type the name below to add a custom item</small>';
+};
+A.prodPick=k=>{A.prodFill(k);$('#i_find').value='';$('#i_res').innerHTML=''};
 A.itemEdit=i=>itemModal(+i);
 A.itemDel=i=>{ed.items.splice(+i,1);drawItems()};
 const itemModal=i=>{
  const T=TYPES[ed.type],it=i>=0?ed.items[i]:{n:'',h:'',u:'Nos',q:1,r:0,d:0,g:18};
  modal(`<h3>${i>=0?'Edit':'Add'} item</h3><div class="g" style="margin-top:10px">
- <label class="w2">From saved products<select data-chg="prodFill"><option value="">\u2014 Custom item \u2014</option>${itemOpts()}</select></label>
+ <label class="w2">Find item (products, stitching, fabrics)<input id="i_find" placeholder="Type to search\u2026" autocomplete="off"></label><div class="chips ibx w2" id="i_res"></div>
+ <label class="w2">Or choose from list<select data-chg="prodFill"><option value="">\u2014 Custom item \u2014</option>${itemOpts()}</select></label>
  <label class="w2">Name *<input id="i_n" value="${esc(it.n)}"></label>
  <label>HSN/SAC<input id="i_h" value="${esc(it.h)}"></label><label>Unit<input id="i_u" value="${esc(it.u)}"></label>
  <label>Qty<input id="i_q" type="number" inputmode="decimal" value="${it.q}"></label>
@@ -135,12 +142,93 @@ A.saveDoc=async()=>{
  if(save()){if(typeof DR!=='undefined')DR.drop(d.id);toast(`${TYPES[t].n} ${d.no} saved`);go('#/view/'+d.id)}
 };
 
+/* ---------- Order view: measurement cards, people list (bulk), quick actions ---------- */
+let vp='';   /* '', 'bill' or 'slip' preview shown under an order */
+const pplOf=d=>{const m=new Map();(d.mlines||[]).forEach((l,i)=>{const k=String(l.n||'').trim().toLowerCase()||'#'+i;if(!m.has(k))m.set(k,{name:l.n||l.i,ix:[]});m.get(k).ix.push(i)});return[...m.values()]};
+const lnDone=l=>{const g=gOf(l),m=l.m||{};if(!Object.values(m).some(v=>String(v).trim()))return 0;return g?(g.fields.every(f=>!f.req||String(m[f.l]||'').trim())?1:0):1};
+const mKeys=l=>{const g=gOf(l),m=l.m||{},f0=g?g.fields.map(f=>f.l):[];return[...f0.filter(k=>m[k]),...Object.keys(m).filter(k=>!f0.includes(k)&&m[k])]};
+const msCard=(d,i,no)=>{
+ const l=d.mlines[i],m=l.m||{},ks=mKeys(l),u=l.u==='cm'?' cm':'\u2033',as=(db.asg||[]).filter(x=>x.doc===d.id&&x.li===i);
+ return `<div class="card"><div class="row" style="margin:0"><b>${no?no+'. ':''}${esc(d.type==='UO'||!l.n?l.i:l.n+' - '+l.i)}</b><span class="badge Open">\u00D7${l.q}</span></div>
+ <small>${fabInfo(l)}${l.sz?' \u00B7 Size '+esc(l.sz):''}${l.tl?' \u00B7 Tailor: '+esc(tlName(l.tl)):''}</small>
+ ${ks.length?`<div class="mvals">${ks.map(k=>`<div class="mv"><small>${esc(k)}</small><b>${esc(m[k])}</b></div>`).join('')}</div><small>in ${l.u==='cm'?'centimetres':'inches'}</small>`:'<div class="pdt" style="margin:8px 0">No measurements yet</div>'}
+ ${l.t?`<small>\u270E ${esc(l.t)}</small>`:''}
+ ${as.length&&typeof labName==='function'?`<small>${as.map(x=>esc(x.role)+': '+esc(labName(x.lab))).join(' \u00B7 ')}</small>`:''}</div>`;
+};
+const actBar=(id,scope)=>`<div class="abar"><button class="b pri" data-act="vAsg" data-id="${id}">\uD83D\uDC77 Assign</button><button class="b" data-act="vCopy" data-id="${scope}">\uD83D\uDCCB Copy slip</button><button class="b pri2" data-act="vSlip" data-id="${scope}">\uD83D\uDCCF Share slip</button><button class="b" data-act="vMore" data-id="${id}">\u22EF More</button></div>`;
+const slipText=(d,ix)=>{
+ const L=[(d.biz||{}).name||db.biz.name||'','MEASUREMENT SLIP - '+d.no,[d.cu.company||d.cu.name,d.branch,d.cu.phone].filter(Boolean).join(' / '),'Date '+fd(d.date)+(d.due?' | Delivery '+fd(d.due):''),''];
+ ix.forEach(i=>{const l=d.mlines[i],m=l.m||{};
+  L.push((i+1)+'. '+(l.n?l.n+' - ':'')+l.i+' x'+l.q+(l.f?' ('+l.f+')':''));
+  L.push(mKeys(l).map(k=>k+' '+m[k]).join(', ')||'No measurements');
+  if(l.t)L.push('Note: '+l.t);L.push('')});
+ return L.filter(x=>x!==undefined).join('\n').trim();
+};
+const cpFb=t=>{const x=document.createElement('textarea');x.value=t;x.style.cssText='position:fixed;opacity:0';document.body.appendChild(x);x.select();try{document.execCommand('copy');toast('Slip copied')}catch(e){toast('Could not copy',1)}x.remove()};
+const copyTxt=t=>{try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t).then(()=>toast('Slip copied'),()=>cpFb(t))}catch(e){}cpFb(t)};
+const scopeIx=(d,g)=>g!==undefined&&g!==''?(pplOf(d)[+g]||{ix:[]}).ix:(d.mlines||[]).map((l,i)=>i);
+A.vCopy=v=>{const [id,g]=String(v).split('~'),d=find(id);if(d)copyTxt(slipText(d,scopeIx(d,g)))};
+A.vSlip=v=>{
+ const [id,g]=String(v).split('~'),d=find(id);if(!d)return;
+ if(g===undefined||g==='')return pdfGo(id,1,1);
+ const P=pplOf(d)[+g];if(!P)return;
+ return bundlePdf([slipSub(d,P.ix,P.name)],slipHtml,pdfName(d,1).replace('.pdf','-'+P.name.replace(/[^A-Za-z0-9]+/g,'-')+'.pdf'),1);
+};
+A.vAsg=id=>{const d=find(id);if(!d)return;if(typeof labOn==='function'&&labOn())return A.asgOrd(id);WS.q=d.no;WS.show='all';go('#/workshop')};
+A.ordBack=t=>{OH.tab=t==='UO'?'UO':'OD';go('#/orders')};
+A.person=v=>go('#/person/'+v);
+A.vDo=v=>{const [a,id]=String(v).split('|');closeM();if(A[a])A[a](id)};
+A.vBill=id=>{vp=vp==='bill'?'':'bill';R.view(id)};
+A.vSlipPv=id=>{vp=vp==='slip'?'':'slip';R.view(id)};
+A.vMore=id=>{
+ const d=find(id);if(!d)return;
+ const s=stOf(d),v=s!=='Void',ng=d.tax==='N',f=dlvInfo(d);
+ const B=(a,l,c)=>`<button class="b${c?' '+c:''}" data-act="vDo" data-id="${a}|${id}">${l}</button>`;
+ modal(`<h3>${esc(d.no)} \u00B7 more</h3><div class="mm">
+ ${v&&bal(d)>0.005?B('pay','\uD83D\uDCB0 Receive money'):''}${v&&f.tot>0&&f.rem>0?B('toDN','\uD83D\uDE9A Deliver items'):''}${v?B('edit','\u270F\uFE0F Edit order'):''}
+ ${B('sharePdf','\uD83D\uDCE4 Share bill PDF')}${B('savePdf','Download bill PDF')}${B('print','Print bill')}${B('share','Share as text')}${B('slipSave','Download slip PDF')}
+ ${B('vBill',vp==='bill'?'Hide bill preview':'Preview bill')}${B('vSlipPv',vp==='slip'?'Hide slip preview':'Preview slip')}
+ ${v&&!d.inv?B('convert',ng?'Make non-GST bill':'Make GST bill'):''}${v?B('void','Cancel this order','del'):''}
+ <label>Bill style<select data-chg="setTpl">${sel(d.tpl||'1',TPL)}</select></label></div><div class="bar" style="margin-top:10px"><button class="b" data-act="close">Close</button></div>`);
+};
+const ordHead=d=>{
+ const s=stOf(d),v=s!=='Void',c=d.cu||{};
+ return `<div class="card"><b>${esc(c.company||c.name||'')}</b>${c.company&&c.name?` <small style="display:inline">${esc(c.name)}</small>`:''}
+ <small>${[d.branch,c.phone,d.due?'Due '+fd(d.due):'',pcs(d)+' pcs'].filter(Boolean).map(esc).join(' \u00B7 ')}</small>
+ ${v&&bal(d)>0.005?`<button class="b sm pri" style="margin-top:8px" data-act="pay" data-id="${d.id}">\uD83D\uDCB0 Receive money</button>`:''}</div>${payCard(d)}`;
+};
+const ordView=d=>{
+ const id=d.id,s=stOf(d),v=s!=='Void',t=d.type,corp=t==='UO',ls=d.mlines||[];
+ const body=corp?(()=>{const P=pplOf(d);return `${P.length>6?'<input id="pq" class="search" placeholder="Search name">':''}<h3 class="sec">${P.length} people \u00B7 ${pcs(d)} pieces</h3><div id="pl">${P.map((p,gi)=>{const L=p.ix.map(i=>ls[i]),dn=L.filter(lnDone).length,x=L[0];return `<div class="prs" data-act="person" data-id="${id}~${gi}" data-s="${esc((p.name+' '+L.map(l=>l.i).join(' ')).toLowerCase())}"><div><b>${esc(p.name)}</b><small>${L.map(l=>esc(l.i)+(l.q>1?' \u00D7'+l.q:'')).join(', ')}${[x.eid,x.dept].filter(Boolean).length?' \u00B7 '+[x.eid,x.dept].filter(Boolean).map(esc).join(' \u00B7 '):''}</small></div><div class="${dn===L.length?'okt':'pdt'}">${dn===L.length?'\u2713 ':''}${dn}/${L.length} measured \u203A</div></div>`}).join('')||'<p class="mut">No people added yet</p>'}</div>`})()
+  :`<h3 class="sec">${ls.length} garment${ls.length===1?'':'s'}</h3>${ls.map((l,i)=>msCard(d,i,ls.length>1?(i+1)+'/'+ls.length:'')).join('')||'<p class="mut">No garments</p>'}`;
+ app.innerHTML=`<div class="vh"><button class="b sm" data-act="ordBack" data-id="${t}">\u2190 ${corp?'Bulk':'Retail'} orders</button><div class="vt"><b>${esc(d.no)}</b><span class="badge ${s}">${s}</span></div></div>
+ ${ordHead(d)}
+ ${v&&typeof TR!=='undefined'?TR.card(d):''}
+ ${v?`<div class="card"><div class="row" style="margin:0"><b>Work stage</b><select data-chg="setStage" data-id="${id}" style="width:auto">${sel(d.stage,STAGES[t].map(x=>[x,x]))}</select></div>${d.trial?`<small>Trial date ${fd(d.trial)}</small>`:''}</div>`:''}
+ ${body}
+ ${actBar(id,id)}
+ ${vp&&ls.length?`<div class="paper">${vp==='slip'?slipHtml(d):docHtml(d)}</div>`:''}`;
+ const q=$('#pq');if(q)q.oninput=()=>{const x=q.value.toLowerCase();document.querySelectorAll('#pl .prs').forEach(r=>r.style.display=r.dataset.s.includes(x)?'':'none')};
+ fit();
+};
+R.person=a=>{
+ const [id,g]=String(a||'').split('~'),d=find(id),P=d&&pplOf(d)[+g];
+ if(!P)return go(d?'#/view/'+id:'#/orders');
+ const all=pplOf(d),x=d.mlines[P.ix[0]]||{},g0=+g;
+ app.innerHTML=`<div class="vh"><button class="b sm" data-act="view" data-id="${id}">\u2190 ${esc(d.no)}</button><div class="vt"><b>${esc(P.name)}</b><small style="display:inline">${g0+1} of ${all.length}</small></div></div>
+ <div class="card"><b>${esc(d.cu.company||d.cu.name||'')}</b><small>${[d.branch,x.eid,x.dept,x.des,d.due?'Due '+fd(d.due):''].filter(Boolean).map(esc).join(' \u00B7 ')}</small></div>
+ ${P.ix.map((i,k)=>msCard(d,i,P.ix.length>1?(k+1)+'/'+P.ix.length:'')).join('')}
+ ${actBar(id,id+'~'+g)}
+ <div class="bar">${g0>0?`<button class="b" data-act="person" data-id="${id}~${g0-1}">\u2039 ${esc(all[g0-1].name)}</button>`:''}${g0<all.length-1?`<button class="b" data-act="person" data-id="${id}~${g0+1}">${esc(all[g0+1].name)} \u203A</button>`:''}</div>`;
+};
+
 /* ---------- Document view ---------- */
 let viewId='',vs=0;
 R.view=id=>{
  const d=find(id);if(!d)return go('#/dash');
- if(id!==viewId)vs=0;
+ if(id!==viewId){vs=0;vp=''}
  viewId=id;
+ if(isOrd(d.type))return ordView(d);
  const s=stOf(d),v=s!=='Void',t=d.type,od=isOrd(t),ng=d.tax==='N',f=dlvInfo(d);
  const links=[d.from&&'From '+d.from,d.ord&&'Order '+d.ord,(d.dn||[]).length&&'Delivery '+d.dn.join(', '),d.inv&&(t==='RC'?'':'Bill ')+d.inv].filter(Boolean).join(' \u00B7 ');
  const canDl=v&&['QT','PI','INV','NB','OD','UO'].includes(t)&&f.tot>0&&f.rem>0;
@@ -167,8 +255,8 @@ R.view=id=>{
  <div class="paper">${vs&&od?slipHtml(d):docHtml(d)}</div>`;
  fit();
 };
-A.toggleSlip=()=>{vs=!vs;R.view(viewId)};
-A.setTpl=v=>{const d=find(viewId);if(d){d.tpl=v;if(save())R.view(viewId)}};
+A.toggleSlip=()=>{vs=!vs;vp=vp==='slip'?'':'slip';R.view(viewId)};
+A.setTpl=v=>{const d=find(viewId);if(d){d.tpl=v;if(save()){closeM();R.view(viewId)}}};
 A.share=id=>{
  const d=find(id),T=TYPES[d.type],c=d.type==='RC'?null:calc(d);
  const body=d.type==='RC'?`Received \u20B9${n2(d.amt)} from ${d.cu.company||d.cu.name} (${d.mode})`:`To: ${d.cu.company||d.cu.name}\n`+c.rows.map(r=>`${r.n} ${r.q}${T.money?' x '+r.r+' = '+n2(r.taxable):''}`).join('\n')+(T.money?`\nTotal: \u20B9${n2(c.g)}`:'');
@@ -217,6 +305,14 @@ R.clients=()=>{
  $('#q').oninput=fill;fill();
 };
 let pick=false;
+const brChip=x=>`<span class="chip" data-br="${esc(x)}">${esc(x)} <b data-act="brDel" style="margin-left:6px;color:var(--er);cursor:pointer;padding:0 4px">\u2715</b></span>`;
+const brList=()=>[...document.querySelectorAll('#c_bl [data-br]')].map(e=>e.dataset.br);
+A.brAdd=()=>{
+ const i=$('#c_bn'),n=i.value.trim();if(!n)return i.focus();
+ if(brList().some(x=>x.toLowerCase()===n.toLowerCase())){toast('Branch already added',1);return}
+ $('#c_bl').insertAdjacentHTML('beforeend',brChip(n));i.value='';i.focus();
+};
+A.brDel=(id,b)=>{const c=b&&b.closest('[data-br]');if(c)c.remove()};
 const clientModal=(id,p)=>{
  pick=!!p;const c=db.clients.find(x=>x.id===id)||{};
  modal(`<h3>${id?'Edit':'New'} customer / client / vendor</h3>${CT.can()?'<button class="b" style="margin-top:10px" data-act="ctFill">\uD83D\uDCC7 Import from phone contacts</button>':''}<div class="g" style="margin-top:10px">
@@ -224,14 +320,14 @@ const clientModal=(id,p)=>{
  <label>Phone<input id="c_phone" type="tel" value="${esc(c.phone)}"></label><label>GSTIN<input id="c_gstin" value="${esc(c.gstin)}"></label>
  <label>Email<input id="c_email" type="email" value="${esc(c.email)}"></label><label>State name &amp; code<input id="c_state" placeholder="KERALA - 32" value="${esc(c.state)}"></label>
  <label class="w2">Address<textarea id="c_addr" rows="2">${esc(c.addr)}</textarea></label>
- <label class="w2">Branches (one per line, optional)<textarea id="c_br" rows="2">${esc((c.branches||[]).join('\n'))}</textarea></label></div>
+ <div class="w2"><b style="font-size:14px">Branches (optional)</b><div class="row" style="margin:6px 0 0;gap:8px"><input id="c_bn" placeholder="Branch name" style="flex:1" autocomplete="off"><button class="b pri" type="button" data-act="brAdd">+ Add</button></div><div class="chips" id="c_bl" style="margin-top:8px">${(c.branches||[]).map(x=>brChip(x)).join('')}</div></div></div>
  <div class="bar" style="margin-top:12px"><button class="b pri" data-act="clientSave" data-id="${id||''}">Save</button><button class="b" data-act="close">Cancel</button>${id?`<button class="b del" data-act="clientDel" data-id="${id}">Delete</button>`:''}</div>`);
 };
 A.clientAdd=()=>clientModal('');
 A.clientNew=()=>clientModal('',1);
 A.clientEdit=id=>clientModal(id);
 A.clientSave=id=>{
- const c={id:id||uid(),name:gv('c_name'),company:gv('c_company'),phone:gv('c_phone'),gstin:gv('c_gstin').toUpperCase(),email:gv('c_email'),state:gv('c_state'),addr:gv('c_addr'),branches:$('#c_br').value.split('\n').map(x=>x.trim()).filter(Boolean)};
+ const c={id:id||uid(),name:gv('c_name'),company:gv('c_company'),phone:gv('c_phone'),gstin:gv('c_gstin').toUpperCase(),email:gv('c_email'),state:gv('c_state'),addr:gv('c_addr'),branches:brList().concat(gv('c_bn')&&!brList().some(x=>x.toLowerCase()===gv('c_bn').toLowerCase())?[gv('c_bn')]:[])};
  if(!c.name&&!c.company)return toast('Name required',1);
  if(id)db.clients[db.clients.findIndex(x=>x.id===id)]=c;else db.clients.push(c);
  if(!save())return;

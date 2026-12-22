@@ -136,12 +136,12 @@ const lineDraw=()=>{
  modal(`<h3>${LM.i>=0?'Edit':'Add'} ${corp?'person / garment':'garment'}</h3>
  ${corp?`<label style="margin-top:10px">Name *<input data-lm="n" value="${esc(L.n)}" autocomplete="off" placeholder="Person name"></label><div class="g mg3" style="margin-top:8px"><label>Emp ID<input data-lm="eid" value="${esc(L.eid)}"></label><label>Department<input data-lm="dept" value="${esc(L.dept)}"></label><label>Designation<input data-lm="des" value="${esc(L.des)}"></label></div>`:''}
  <div class="row" style="margin-top:12px"><h3>Garment</h3><div class="qty"><span class="mut">Qty</span><button class="b sm" data-act="qtyDec">\u2212</button><input id="l_q" data-lm="q" type="number" inputmode="decimal" value="${L.q}"><button class="b sm" data-act="qtyInc">+</button></div></div>
- <div class="chips">${gList().map(x=>`<button class="chip${x.id===L.gid?' on':''}" data-act="lineGarment" data-id="${x.id}">${esc(x.name)}</button>`).join('')}<button class="chip${LM.custom&&!g?' on':''}" data-act="lineGarment" data-id="">+ Other</button></div>
+ <div class="chips">${gList().map(x=>`<button class="chip${x.id===L.gid?' on':''}" data-act="lineGarment" data-id="${x.id}">${esc(x.name)}</button>`).join('')}<button class="chip${LM.custom&&!g?' on':''}" data-act="lineGarment" data-id="">Other</button><button class="chip" style="border-style:dashed;color:var(--p)" data-act="lineNewGar">+ New garment type</button></div>
  ${!g&&LM.custom?`<label>Garment name *<input data-lm="i" value="${esc(L.i)}" placeholder="e.g. Safari suit"></label>`:''}
  ${!g&&!LM.custom?'<small>Choose a garment above</small>':''}
  <h3 style="margin:12px 0 6px">Fabric</h3>
  <div class="chips">${[['G','Fabric given'],['S','From our fabrics'],['N','Skip']].map(([k,t])=>`<button class="chip${L.fm===k?' on':''}" data-act="lineFm" data-id="${k}">${t}</button>`).join('')}</div>
- ${L.fm==='S'?`<div class="g"><label class="w2">Shop fabric<select data-chg="lineFab"><option value="">Select fabric\u2026</option>${fList().map(f=>`<option value="${f.id}"${f.id===L.fid?' selected':''}>${esc(f.name)}${f.color?' - '+esc(f.color):''} (${+(+f.stock||0).toFixed(2)} m)</option>`).join('')}</select></label><label>Length per piece (m)<input data-lm="fl" type="number" inputmode="decimal" value="${L.fl||''}"></label>${fab?`<small style="align-self:end;${need>(+fab.stock||0)?'color:#b91c1c':''}">\u20B9${n2(fab.price)}/m \u00B7 ${+(+fab.stock||0).toFixed(2)} m in stock${need?' \u00B7 needs '+(+need.toFixed(2))+' m':''}</small>`:''}</div>${db.fabrics.length?'':'<small>No fabrics in stock yet \u2013 add them under Fabrics.</small>'}`
+ ${L.fm==='S'?`<div class="g"><label class="w2">Shop fabric<select data-chg="lineFab"><option value="">Select fabric\u2026</option><option value="__new">+ Create new fabric\u2026</option>${fList().map(f=>`<option value="${f.id}"${f.id===L.fid?' selected':''}>${esc(f.name)}${f.color?' - '+esc(f.color):''} (${+(+f.stock||0).toFixed(2)} m)</option>`).join('')}</select></label><label>Length per piece (m)<input data-lm="fl" type="number" inputmode="decimal" value="${L.fl||''}"></label>${fab?`<small style="align-self:end;${need>(+fab.stock||0)?'color:#b91c1c':''}">\u20B9${n2(fab.price)}/m \u00B7 ${+(+fab.stock||0).toFixed(2)} m in stock${need?' \u00B7 needs '+(+need.toFixed(2))+' m':''}</small>`:''}</div>${db.fabrics.length?'':'<small>No fabrics in stock yet \u2013 add them under Fabrics.</small>'}`
   :`<label>Fabric description / colour (optional)<input data-lm="fd" value="${esc(L.fd)}" placeholder="e.g. Navy blue linen"></label>`}
  <h3 style="margin:12px 0 6px">Measurements${L.sz?` <span class="badge Paid">${esc(L.sz)}</span>`:''} <span class="mut" style="text-transform:none">(${g?g.unit:'in'})</span></h3>
  ${g&&Object.keys(g.sizes||{}).length?`<div class="chips"><small style="align-self:center">Presets</small>${Object.keys(g.sizes).map(s=>`<button class="chip${L.sz===s?' on':''}" data-act="linePreset" data-id="${esc(s)}">${esc(s)}</button>`).join('')}</div>`:''}
@@ -179,7 +179,17 @@ A.lineGarment=id=>{
  L.sz='';lineAuto();lineDraw();
 };
 A.lineFm=k=>{const L=LM.L;L.fm=k;if(k!=='S'){L.fid='';L.fl=0}lineAuto();lineDraw()};
-A.lineFab=v=>{LM.L.fid=v;lineAuto();lineDraw()};
+A.lineFab=v=>{if(v==='__new'){RET='f';return fabModal('')}LM.L.fid=v;lineAuto();lineDraw()};
+let RET='';   /* set while a garment / fabric is created from inside the order pop-up, so we return to it */
+A.lineNewGar=()=>{RET='g';garModal('')};
+A.lineBack=()=>{RET='';if(LM)lineDraw();else closeM()};
+const retLine=(kind,x)=>{
+ RET='';if(!LM){closeM();render();return}
+ const L=LM.L;
+ if(kind==='g'){LM.custom=false;L.gid=x.id;L.i=x.name;L.u=x.unit;const keep={};x.fields.forEach(f=>{if((L.m||{})[f.l])keep[f.l]=L.m[f.l]});L.m=keep;L.sz=''}
+ else{L.fm='S';L.fid=x.id}
+ lineAuto();lineDraw();toast('Added');
+};
 A.linePreset=s=>{const L=LM.L,g=gOf(L);if(g&&g.sizes&&g.sizes[s]){L.m=Object.assign({},L.m,Object.fromEntries(Object.entries(g.sizes[s]).map(([k,v])=>[k,String(Math.round(parseFloat(v))||'')])));L.sz=s}lineDraw()};
 A.qtyDec=()=>{const L=LM.L;L.q=Math.max(1,(+L.q||1)-1);$('#l_q').value=L.q};
 A.qtyInc=()=>{const L=LM.L;L.q=(+L.q||0)+1;$('#l_q').value=L.q};
@@ -262,7 +272,7 @@ const garModal=id=>{
  <label>Unit<select id="g_unit">${sel(g.unit,[['in','Inches'],['cm','Centimetres']])}</select></label>
  <label class="w2">Measurement fields (one per line, add * for mandatory)<textarea id="g_fields" rows="6">${esc(fieldsText(g))}</textarea></label>
  <label class="w2">Standard size chart (optional) \u2013 one size per line, like <i>M: Chest=40, Waist=34</i><textarea id="g_sizes" rows="4">${esc(sizesText(g))}</textarea></label></div>
- <div class="bar" style="margin-top:12px"><button class="b pri" data-act="garSave" data-id="${id||''}">Save</button><button class="b" data-act="close">Cancel</button>${id&&!g._cat?`<button class="b del" data-act="garDel" data-id="${id}">Delete</button>`:''}</div>${g._cat?'<p class="mut">Shared by the admin. Saving makes your own copy; other users are not affected.</p>':''}`);
+ <div class="bar" style="margin-top:12px"><button class="b pri" data-act="garSave" data-id="${id||''}">Save</button><button class="b" data-act="${RET==='g'?'lineBack':'close'}">Cancel</button>${id&&!g._cat?`<button class="b del" data-act="garDel" data-id="${id}">Delete</button>`:''}</div>${g._cat?'<p class="mut">Shared by the admin. Saving makes your own copy; other users are not affected.</p>':''}`);
 };
 A.garAdd=()=>garModal('');
 A.garEdit=id=>garModal(id);
@@ -274,7 +284,7 @@ A.garSave=id=>{
  if(visA(db.garments).some(x=>x.id!==g.id&&x.id!==id&&gKey(x)===gKey(g)))return toast('A garment named "'+g.name+'" already exists',1);
  if(!g.fields.length)return toast('Add at least one measurement field',1);
  if(sh){db.garments.push(g);hideShared(id)}else if(id)db.garments[db.garments.findIndex(x=>x.id===id)]=g;else db.garments.push(g);
- if(save()){closeM();render()}
+ if(save()){if(RET==='g'&&LM)return retLine('g',g);closeM();render()}
 };
 A.garDel=id=>{if(confirm('Delete this garment type? Existing orders keep their measurements.')){const x=db.garments.find(g=>g.id===id);if(x&&x.ovr)unhideShared(x.ovr);db.garments=db.garments.filter(g=>g.id!==id);if(save()){closeM();render()}}};
 
@@ -293,7 +303,7 @@ const fabModal=id=>{
  <label class="w2">Composition &amp; GSM<input id="f_comp" value="${esc(f.comp)}" placeholder="70% wool, 30% poly, 260 GSM"></label>
  <label>Stock (metres)<input id="f_stock" type="number" inputmode="decimal" value="${f.stock!=null?f.stock:''}"></label><label>Price per metre (\u20B9)<input id="f_price" type="number" inputmode="decimal" value="${f.price||''}"></label>
  <label class="w2">Notes / supplier<input id="f_notes" value="${esc(f.notes)}"></label></div>
- <div class="bar" style="margin-top:12px"><button class="b pri" data-act="fabSave" data-id="${id||''}">Save</button><button class="b" data-act="close">Cancel</button>${id&&!f._cat?`<button class="b del" data-act="fabDel" data-id="${id}">Delete</button>`:''}</div>`);
+ <div class="bar" style="margin-top:12px"><button class="b pri" data-act="fabSave" data-id="${id||''}">Save</button><button class="b" data-act="${RET==='f'?'lineBack':'close'}">Cancel</button>${id&&!f._cat?`<button class="b del" data-act="fabDel" data-id="${id}">Delete</button>`:''}</div>`);
 };
 A.fabAdd=()=>fabModal('');
 A.fabEdit=id=>fabModal(id);
@@ -307,7 +317,7 @@ A.fabSave=id=>{
  if(visA(db.fabrics).some(x=>x.id!==f.id&&x.id!==id&&x.code.toLowerCase()===f.code.toLowerCase()))return toast('That fabric code already exists',1);
  if(visA(db.fabrics).some(x=>x.id!==f.id&&x.id!==id&&fKey(x)===fKey(f)))return toast('This fabric (name and colour) already exists',1);
  if(sh){db.fabrics.push(f);hideShared(id)}else if(id)db.fabrics[db.fabrics.findIndex(x=>x.id===id)]=f;else db.fabrics.push(f);
- if(save()){closeM();render()}
+ if(save()){if(RET==='f'&&LM)return retLine('f',f);closeM();render()}
 };
 A.fabDel=id=>{if(confirm('Delete this fabric? Existing orders keep their fabric name.')){const x=db.fabrics.find(f=>f.id===id);if(x&&x.ovr)unhideShared(x.ovr);db.fabrics=db.fabrics.filter(f=>f.id!==id);if(save()){closeM();render()}}};
 

@@ -24,7 +24,7 @@ const softRender=()=>{
 /* which bottom tab a screen belongs to */
 const tabOf=(p,a)=>{
  if(p==='dash'||p==='notif')return 'dash';
- if(['orders','workshop','tailors','garments','fabrics','assign'].includes(p))return 'orders';
+ if(['orders','workshop','tailors','garments','fabrics','assign','person'].includes(p))return 'orders';
  if(['billing','clients','products','terms','expenses','money'].includes(p))return 'billing';
  if(p==='reports'||p==='admin')return p;
  if(p==='settings'||p==='set'||p==='update')return 'settings';
@@ -166,7 +166,7 @@ R.dash=()=>{
 };
 
 /* ---------- Orders hub ---------- */
-const OH={st:'open',ty:'',q:''};
+const OH={st:'open',ty:'OD',q:'',so:'new',tab:'OD'};
 const ohOk=(d,st,ty,q)=>{
  if(!isOrd(d.type)||d.status==='Void')return false;
  if(ty&&d.type!==ty)return false;
@@ -177,26 +177,35 @@ const ohOk=(d,st,ty,q)=>{
  if(st==='pack'&&!(open&&d.stage==='Packing'))return false;
  if(st==='ready'&&!(open&&['Completed','Ready','Trial Ready'].includes(d.stage)))return false;
  if(st==='done'&&open)return false;
- if(q&&!(d.no+' '+(d.cu.company||'')+' '+(d.cu.name||'')+' '+(d.cu.phone||'')+' '+(d.branch||'')+' '+(d.stage||'')).toLowerCase().includes(q))return false;
+ if(q&&!(d.no+' '+(d.cu.company||'')+' '+(d.cu.name||'')+' '+(d.cu.phone||'')+' '+(d.branch||'')+' '+(d.stage||'')+' '+(d.mlines||[]).map(l=>(l.n||'')+' '+l.i).join(' ')).toLowerCase().includes(q))return false;
  return true;
 };
 const ohFill=()=>{
  const L=db.docs.filter(d=>ohOk(d,OH.st,OH.ty,OH.q.toLowerCase()));
- L.sort(OH.st==='done'||OH.st==='all'?(a,b)=>(b.seq||0)-(a.seq||0):(a,b)=>(a.due||'9').localeCompare(b.due||'9')||(b.seq||0)-(a.seq||0));
+ const so=OH.so;
+ L.sort(so==='old'?(a,b)=>(a.seq||0)-(b.seq||0):so==='due'?(a,b)=>(a.due||'9').localeCompare(b.due||'9')||(b.seq||0)-(a.seq||0):(a,b)=>(b.seq||0)-(a.seq||0));
  $('#lst').innerHTML=L.length?rowsHtml(L):'<div class="empty"><span>\uD83E\uDDF5</span><b>No orders here</b><small>Change the filter or start a new order.</small></div>';
 };
 const flRow=(items,cur,act,cnt)=>`<div class="fl">${items.map(([k,t])=>`<button class="${k===cur?'on':''}" data-act="${act}" data-id="${k}">${t}${cnt?` <em>${cnt(k)}</em>`:''}</button>`).join('')}</div>`;
 R.orders=()=>{
  const MG=[['workshop','\uD83D\uDC77','Workshop board','Assign, cutting sheet, slips'],...(typeof labOn==='function'&&labOn()?[['assign','\uD83D\uDCCB','Assignments','Assign work, check and verify'],['tailors','\uD83E\uDDF5','Labour','People, roles and rates']]:[['tailors','\uD83E\uDDF5','Tailors','Add and manage tailors']]),['drafts/ord','\uD83D\uDCDD','Drafts',(typeof DR!=='undefined'?DR.list('ord').length:0)+' unfinished'],['garments','\uD83D\uDC54','Garment types','Rates and size charts'],['fabrics','\uD83E\uDDF6','Fabrics','Stock in metres'],['products','\uD83D\uDCE6','Items & products','Everything you can bill'],['clients','\uD83D\uDC65','Customers','Retail and bulk clients'],['set/orders','\u2699\uFE0F','Order settings','Defaults and numbering']];
- app.innerHTML=`<h2>Orders</h2>
- <div class="acts two"><div class="act c1" data-act="new" data-id="OD"><span>\u2702\uFE0F</span><div><b>Retail Order</b><small>One customer</small></div></div><div class="act c2" data-act="new" data-id="UO"><span>\uD83C\uDFE2</span><div><b>Bulk Order</b><small>Client with many staff</small></div></div></div>
- ${typeof TR!=='undefined'?TR.sum():''}
+ const tab=OH.tab,ws=tab==='WS';
+ const cnt=t=>db.docs.filter(d=>d.type===t&&d.status==='Open').length;
+ const tabs=`<div class="tabs3">${[['OD','\u2702\uFE0F Retail'],['UO','\uD83C\uDFE2 Bulk'],['WS','\uD83D\uDC77 Workshop']].map(([k,t])=>`<button class="${k===tab?'on':''}" data-act="otTab" data-id="${k}">${t}${k!=='WS'?` <em>${cnt(k)}</em>`:''}</button>`).join('')}</div>`;
+ if(ws){
+  app.innerHTML=`<h2>Orders</h2>${tabs}${typeof TR!=='undefined'?TR.sum():''}
+  <div class="mg">${MG.map(x=>`<div data-act="nav" data-id="${x[0]}"><span>${x[1]}</span><div><b>${x[2]}</b><small>${x[3]}</small></div></div>`).join('')}</div>`;
+  return;
+ }
+ OH.ty=tab;
+ app.innerHTML=`<div class="row"><h2>Orders</h2><button class="b pri" data-act="new" data-id="${tab}">+ New ${tab==='OD'?'retail':'bulk'} order</button></div>${tabs}${typeof TR!=='undefined'?TR.sum():''}
  ${flRow([['open','In progress'],['late','Overdue'],['soon','Due in 7 days'],['pack','Packing'],['ready','Ready'],['done','Delivered'],['all','All']],OH.st,'ohSt',k=>db.docs.filter(d=>ohOk(d,k,OH.ty,'')).length)}
- ${flRow([['','All types'],['OD','Retail'],['UO','Bulk']],OH.ty,'ohTy')}
- <input id="q" class="search" placeholder="Search order, name, phone or status" value="${esc(OH.q)}"><div id="lst"></div>
- <h3 class="sec">Manage</h3><div class="mg">${MG.map(x=>`<div data-act="nav" data-id="${x[0]}"><span>${x[1]}</span><div><b>${x[2]}</b><small>${x[3]}</small></div></div>`).join('')}</div>`;
+ <div class="row" style="margin:0 0 8px"><input id="q" class="search" style="margin:0;flex:1" placeholder="Search order, name, phone or garment" value="${esc(OH.q)}"><select data-chg="ohSo" style="width:auto;margin-left:8px">${sel(OH.so,[['new','Newest first'],['old','Oldest first'],['due','Due date']])}</select></div>
+ <div id="lst"></div>`;
  $('#q').oninput=e=>{OH.q=e.target.value;ohFill()};ohFill();
 };
+A.otTab=k=>{OH.tab=k;render()};
+A.ohSo=v=>{OH.so=v;ohFill()};
 A.ohSt=k=>{OH.st=k;render()};
 A.ohTy=k=>{OH.ty=k;render()};
 
