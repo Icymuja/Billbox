@@ -11,8 +11,13 @@ const pcs=d=>(d.mlines||[]).reduce((n,l)=>n+(+l.q||0),0);
 const uniqBy=(a,k)=>{const s=new Set();return a.filter(x=>{const n=k(x);if(s.has(n))return false;s.add(n);return true})};
 const gKey=g=>String(g.name||'').trim().toLowerCase().replace(/\s+/g,' ');
 const fKey=f=>(String(f.name||'').trim()+'|'+String(f.color||'').trim()).toLowerCase().replace(/\s+/g,' ');
-const gList=()=>uniqBy(db.garments.slice().sort((a,b)=>(!!b._cat-!!a._cat)),gKey).sort((a,b)=>a.name.localeCompare(b.name));
-const fList=()=>uniqBy(db.fabrics.slice().sort((a,b)=>(!!b._cat-!!a._cat)),fKey).sort((a,b)=>a.name.localeCompare(b.name)||String(a.color||'').localeCompare(String(b.color||'')));
+/* admin-shared items are editable: saving makes the owner's OWN copy (db.biz.hid hides the shared original on this account only) */
+const hidIds=()=>new Set(db.biz.hid||[]);
+const visA=a=>{const h=hidIds();return a.filter(x=>!h.has(x.id))};
+const hideShared=id=>{db.biz.hid=[...new Set([...(db.biz.hid||[]),id])]};
+const unhideShared=id=>{if(id)db.biz.hid=(db.biz.hid||[]).filter(x=>x!==id)};
+const gList=()=>uniqBy(visA(db.garments).slice().sort((a,b)=>(!!b._cat-!!a._cat)),gKey).sort((a,b)=>a.name.localeCompare(b.name));
+const fList=()=>uniqBy(visA(db.fabrics).slice().sort((a,b)=>(!!b._cat-!!a._cat)),fKey).sort((a,b)=>a.name.localeCompare(b.name)||String(a.color||'').localeCompare(String(b.color||'')));
 /* merge garment types that share a name (older data / two phones); orders are re-pointed to the one kept */
 const dedupeGar=()=>{
  const keep={},drop={};
@@ -27,7 +32,7 @@ const dedupeMasters=()=>{
  let ch=0;
  const run=(arr,key,field)=>{
   const keep=new Map(),drop=new Map();
-  arr.slice().sort((a,b)=>(!!b._cat-!!a._cat)).forEach(x=>{const k=key(x);if(!k.replace('|',''))return;if(keep.has(k)){if(!x._cat)drop.set(x.id,keep.get(k).id)}else keep.set(k,x)});
+  visA(arr).slice().sort((a,b)=>(!!b._cat-!!a._cat)).forEach(x=>{const k=key(x);if(!k.replace('|',''))return;if(keep.has(k)){if(!x._cat)drop.set(x.id,keep.get(k).id)}else keep.set(k,x)});
   if(!drop.size)return arr;
   ch+=drop.size;
   db.docs.forEach(d=>(d.mlines||[]).forEach(l=>{if(drop.has(l[field]))l[field]=drop.get(l[field])}));
@@ -93,7 +98,20 @@ const ordEditor=()=>{
  showCu();drawItems();
 };
 A.setPri=k=>{ed.pri=k;document.querySelectorAll('[data-act=setPri]').forEach(b=>b.classList.toggle('on',b.dataset.id===k))};
-const lineCards=()=>(ed.mlines||[]).map((l,i)=>{const corp=ed.type==='UO',fi=fabInfo(l);return `<div class="it"><div class="ib" data-act="lineEdit" data-id="${i}"><b>${i+1}. ${esc(corp?(l.n||'(no name)'):l.i)}</b><small>${corp?esc(l.i)+(fi?' \u00B7 ':''):''}${fi}${fi?' \u00B7 ':''}\u00D7${l.q}${l.sz?' \u00B7 '+esc(l.sz):''}${l.tl?' \u00B7 \uD83D\uDC77 '+esc(tlName(l.tl)):''}</small><small>${esc(Object.entries(l.m||{}).filter(x=>x[1]).map(x=>x[0]+' '+x[1]).join(' \u00B7 '))}</small></div><div class="r"><b>\u20B9${n2(l.q*l.r)}</b><button class="b sm del" data-act="lineDel" data-id="${i}">\u2715</button></div></div>`}).join('');
+const lineRow=(l,i,corp)=>{const fi=fabInfo(l);return `<div class="it"><div class="ib" data-act="lineEdit" data-id="${i}"><b>${corp?esc(l.i):i+1+'. '+esc(l.i)}</b><small>${fi}${fi?' \u00B7 ':''}\u00D7${l.q}${l.sz?' \u00B7 '+esc(l.sz):''}${l.tl?' \u00B7 \uD83D\uDC77 '+esc(tlName(l.tl)):''}</small><small>${esc(Object.entries(l.m||{}).filter(x=>x[1]).map(x=>x[0]+' '+x[1]).join(' \u00B7 '))}</small></div><div class="r"><b>\u20B9${n2(l.q*l.r)}</b><button class="b sm del" data-act="lineDel" data-id="${i}">\u2715</button></div></div>`};
+/* bulk order: one card per person, each person can hold several garments */
+const pKey=n=>String(n||'').trim().toLowerCase().replace(/\s+/g,' ');
+const lineCards=()=>{
+ const L=ed.mlines||[];
+ if(ed.type!=='UO')return L.map((l,i)=>lineRow(l,i,false)).join('');
+ const g=[],ix={};
+ L.forEach((l,i)=>{const k=pKey(l.n);if(!(k in ix)){ix[k]=g.length;g.push({k,n:l.n||'(no name)',rows:[]})}g[ix[k]].rows.push(i)});
+ return g.map((p,gi)=>{
+  const pc=p.rows.reduce((s,i)=>s+(+L[i].q||0),0),amt=p.rows.reduce((s,i)=>s+L[i].q*L[i].r,0);
+  return `<div class="card pg"><div class="row" style="margin:0"><b>${gi+1}. ${esc(p.n)}</b><small>${p.rows.length} garment${p.rows.length>1?'s':''} \u00B7 ${pc} pcs \u00B7 \u20B9${n2(amt)}</small></div>${p.rows.map(i=>lineRow(L[i],i,true)).join('')}<div class="bar" style="margin-top:6px"><button class="b sm" data-act="lineAddFor" data-id="${p.rows[0]}">+ Garment for ${esc(p.n)}</button></div></div>`;
+ }).join('');
+};
+A.lineAddFor=i=>{const l=ed.mlines[+i];if(l)lineModal(-1,{n:l.n},false)};
 
 /* ---------- Garment / person line editor (modal) ---------- */
 let LM=null; /* {i: index or -1, L: draft line, custom: free-text garment} */
@@ -132,7 +150,7 @@ const lineDraw=()=>{
  ${db.tailors.length?`<label style="margin-top:10px">Assign to tailor<select data-lm="tl"><option value="">\u2014 Unassigned \u2014</option>${db.tailors.map(x=>`<option value="${x.id}"${x.id===L.tl?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}
  <div class="g" style="margin-top:10px"><label>Price per piece (\u20B9)<input id="l_r" data-lm="r" type="number" inputmode="decimal" value="${L.r||''}"></label>${gst?`<label>GST %<select data-lm="g">${sel(L.g,GR)}</select></label>`:''}</div>
  <small>Price = stitching rate${g?' (\u20B9'+n2(g.rate)+')':''} + shop fabric cost. You can overwrite it.</small>
- <div class="bar" style="margin-top:12px"><button id="l_save" class="b pri" data-act="lineSave">Save</button>${LM.i<0?`<button class="b" data-act="lineNext">${corp?'Save &amp; add next':'Save &amp; add other garment'}</button>`:''}<button class="b" data-act="close">Cancel</button></div>`);
+ <div class="bar" style="margin-top:12px"><button id="l_save" class="b pri" data-act="lineSave">Save</button>${LM.i<0?`<button class="b" data-act="lineNext">${corp?'Save &amp; next person':'Save &amp; add other garment'}</button>${corp?'<button class="b" data-act="lineSame">Save &amp; another garment (same person)</button>':''}`:''}<button class="b" data-act="close">Cancel</button></div>`);
 };
 const lineCommit=()=>{
  const L=LM.L,g=gOf(L),corp=ed.type==='UO';
@@ -166,6 +184,10 @@ A.linePreset=s=>{const L=LM.L,g=gOf(L);if(g&&g.sizes&&g.sizes[s]){L.m=Object.ass
 A.qtyDec=()=>{const L=LM.L;L.q=Math.max(1,(+L.q||1)-1);$('#l_q').value=L.q};
 A.qtyInc=()=>{const L=LM.L;L.q=(+L.q||0)+1;$('#l_q').value=L.q};
 A.lineSave=()=>{if(lineCommit()){closeM();drawItems()}};
+A.lineSame=()=>{
+ const L=lineCommit();if(!L)return;
+ drawItems();lineModal(-1,{n:L.n},false);toast('Added - choose the next garment for '+L.n);
+};
 A.lineNext=()=>{
  const L=lineCommit();if(!L)return;
  drawItems();
@@ -229,7 +251,7 @@ const sizesText=g=>Object.entries(g.sizes||{}).map(([s,m])=>s+': '+Object.entrie
 const parseSizes=t=>{const o={};t.split('\n').forEach(line=>{const i=line.indexOf(':');if(i<1)return;const s=line.slice(0,i).trim(),m={};line.slice(i+1).split(',').forEach(p=>{const j=p.indexOf('=');if(j>0){const k=p.slice(0,j).trim(),v=p.slice(j+1).trim();if(k&&v)m[k]=v}});if(s&&Object.keys(m).length)o[s]=m});return o};
 R.garments=()=>{
  app.innerHTML=`<div class="row"><h2>Garment types</h2><button class="b pri" data-act="garAdd">+ Add</button></div><p class="mut">Stitching rate, measurement fields and standard size charts used when taking orders.</p>`+
- (gList().map(g=>`<div class="li" data-act="garEdit" data-id="${g.id}"><div><b>${esc(g.name)}</b>${g._cat?' <span class="tg">Shared</span>':''} <span class="badge Open">${esc(g.cat)}</span><small>Stitching \u20B9${n2(g.rate)} / pc \u00B7 ${Object.keys(g.sizes||{}).length} sizes \u00B7 ${esc(g.unit)}</small><small>${esc(g.fields.map(f=>f.l+(f.req?'*':'')).join(', '))}</small></div></div>`).join('')||'<p class="mut">No garments yet</p>');
+ (gList().map(g=>`<div class="li" data-act="garEdit" data-id="${g.id}"><div><b>${esc(g.name)}</b>${g._cat?' <span class="tg">Shared</span>':g.ovr?' <span class="tg">Your copy</span>':''} <span class="badge Open">${esc(g.cat)}</span><small>Stitching \u20B9${n2(g.rate)} / pc \u00B7 ${Object.keys(g.sizes||{}).length} sizes \u00B7 ${esc(g.unit)}</small><small>${esc(g.fields.map(f=>f.l+(f.req?'*':'')).join(', '))}</small></div></div>`).join('')||'<p class="mut">No garments yet</p>');
 };
 const garModal=id=>{
  const g=db.garments.find(x=>x.id===id)||{cat:'Top',rate:0,unit:'in',fields:[],sizes:{}};
@@ -240,19 +262,21 @@ const garModal=id=>{
  <label>Unit<select id="g_unit">${sel(g.unit,[['in','Inches'],['cm','Centimetres']])}</select></label>
  <label class="w2">Measurement fields (one per line, add * for mandatory)<textarea id="g_fields" rows="6">${esc(fieldsText(g))}</textarea></label>
  <label class="w2">Standard size chart (optional) \u2013 one size per line, like <i>M: Chest=40, Waist=34</i><textarea id="g_sizes" rows="4">${esc(sizesText(g))}</textarea></label></div>
- <div class="bar" style="margin-top:12px"><button class="b pri" data-act="garSave" data-id="${id||''}">Save</button><button class="b" data-act="close">Cancel</button>${id?`<button class="b del" data-act="garDel" data-id="${id}">Delete</button>`:''}</div>`);
+ <div class="bar" style="margin-top:12px"><button class="b pri" data-act="garSave" data-id="${id||''}">Save</button><button class="b" data-act="close">Cancel</button>${id&&!g._cat?`<button class="b del" data-act="garDel" data-id="${id}">Delete</button>`:''}</div>${g._cat?'<p class="mut">Shared by the admin. Saving makes your own copy; other users are not affected.</p>':''}`);
 };
 A.garAdd=()=>garModal('');
-A.garEdit=id=>{if(roCat(db.garments,id))return;garModal(id)};
+A.garEdit=id=>garModal(id);
 A.garSave=id=>{
- const g={id:id||uid(),name:gv('g_name'),cat:$('#g_cat').value,rate:+$('#g_rate').value||0,unit:$('#g_unit').value,fields:parseFields($('#g_fields').value),sizes:parseSizes($('#g_sizes').value)};
+ const sh=id&&db.garments.find(x=>x.id===id&&x._cat),old=db.garments.find(x=>x.id===id)||{};
+ const g={id:sh?'o'+uid():(id||uid()),name:gv('g_name'),cat:$('#g_cat').value,rate:+$('#g_rate').value||0,unit:$('#g_unit').value,fields:parseFields($('#g_fields').value),sizes:parseSizes($('#g_sizes').value)};
+ if(sh)g.ovr=id;else if(old.ovr)g.ovr=old.ovr;
  if(!g.name)return toast('Garment name required',1);
- if(db.garments.some(x=>x.id!==g.id&&gKey(x)===gKey(g)))return toast('A garment named "'+g.name+'" already exists',1);
+ if(visA(db.garments).some(x=>x.id!==g.id&&x.id!==id&&gKey(x)===gKey(g)))return toast('A garment named "'+g.name+'" already exists',1);
  if(!g.fields.length)return toast('Add at least one measurement field',1);
- if(id)db.garments[db.garments.findIndex(x=>x.id===id)]=g;else db.garments.push(g);
+ if(sh){db.garments.push(g);hideShared(id)}else if(id)db.garments[db.garments.findIndex(x=>x.id===id)]=g;else db.garments.push(g);
  if(save()){closeM();render()}
 };
-A.garDel=id=>{if(confirm('Delete this garment type? Existing orders keep their measurements.')){db.garments=db.garments.filter(g=>g.id!==id);if(save()){closeM();render()}}};
+A.garDel=id=>{if(confirm('Delete this garment type? Existing orders keep their measurements.')){const x=db.garments.find(g=>g.id===id);if(x&&x.ovr)unhideShared(x.ovr);db.garments=db.garments.filter(g=>g.id!==id);if(save()){closeM();render()}}};
 
 /* ---------- Fabric inventory ---------- */
 R.fabrics=()=>{
@@ -269,21 +293,23 @@ const fabModal=id=>{
  <label class="w2">Composition &amp; GSM<input id="f_comp" value="${esc(f.comp)}" placeholder="70% wool, 30% poly, 260 GSM"></label>
  <label>Stock (metres)<input id="f_stock" type="number" inputmode="decimal" value="${f.stock!=null?f.stock:''}"></label><label>Price per metre (\u20B9)<input id="f_price" type="number" inputmode="decimal" value="${f.price||''}"></label>
  <label class="w2">Notes / supplier<input id="f_notes" value="${esc(f.notes)}"></label></div>
- <div class="bar" style="margin-top:12px"><button class="b pri" data-act="fabSave" data-id="${id||''}">Save</button><button class="b" data-act="close">Cancel</button>${id?`<button class="b del" data-act="fabDel" data-id="${id}">Delete</button>`:''}</div>`);
+ <div class="bar" style="margin-top:12px"><button class="b pri" data-act="fabSave" data-id="${id||''}">Save</button><button class="b" data-act="close">Cancel</button>${id&&!f._cat?`<button class="b del" data-act="fabDel" data-id="${id}">Delete</button>`:''}</div>`);
 };
 A.fabAdd=()=>fabModal('');
-A.fabEdit=id=>{const f=db.fabrics.find(x=>x.id===id);if(f&&f._cat)return stockModal(f);fabModal(id)};
+A.fabEdit=id=>fabModal(id);
 const stockModal=f=>modal(`<h3>${esc(f.name)}</h3><p class="mut">Shared by admin. You can only set your own stock.</p><label>Stock (metres)<input id="f_stock" type="number" inputmode="decimal" value="${f.stock!=null?f.stock:''}"></label><div class="bar" style="margin-top:12px"><button class="b pri" data-act="fabStock" data-id="${f.id}">Save</button><button class="b" data-act="close">Cancel</button></div>`);
 A.fabStock=id=>{const f=db.fabrics.find(x=>x.id===id);if(f){f.stock=+$('#f_stock').value||0;if(save()){closeM();render()}}};
 A.fabSave=id=>{
- const f={id:id||uid(),code:gv('f_code'),cat:gv('f_cat'),name:gv('f_name'),color:gv('f_color'),swatch:$('#f_sw').value,comp:gv('f_comp'),stock:+$('#f_stock').value||0,price:+$('#f_price').value||0,notes:gv('f_notes')};
+ const sh=id&&db.fabrics.find(x=>x.id===id&&x._cat),oldF=db.fabrics.find(x=>x.id===id)||{};
+ const f={id:sh?'o'+uid():(id||uid()),code:gv('f_code'),cat:gv('f_cat'),name:gv('f_name'),color:gv('f_color'),swatch:$('#f_sw').value,comp:gv('f_comp'),stock:+$('#f_stock').value||0,price:+$('#f_price').value||0,notes:gv('f_notes')};
  if(!f.name||!f.code)return toast('Fabric code and name required',1);
- if(db.fabrics.some(x=>x.id!==f.id&&x.code.toLowerCase()===f.code.toLowerCase()))return toast('That fabric code already exists',1);
- if(db.fabrics.some(x=>x.id!==f.id&&fKey(x)===fKey(f)))return toast('This fabric (name and colour) already exists',1);
- if(id)db.fabrics[db.fabrics.findIndex(x=>x.id===id)]=f;else db.fabrics.push(f);
+ if(sh)f.ovr=id;else if(oldF.ovr)f.ovr=oldF.ovr;
+ if(visA(db.fabrics).some(x=>x.id!==f.id&&x.id!==id&&x.code.toLowerCase()===f.code.toLowerCase()))return toast('That fabric code already exists',1);
+ if(visA(db.fabrics).some(x=>x.id!==f.id&&x.id!==id&&fKey(x)===fKey(f)))return toast('This fabric (name and colour) already exists',1);
+ if(sh){db.fabrics.push(f);hideShared(id)}else if(id)db.fabrics[db.fabrics.findIndex(x=>x.id===id)]=f;else db.fabrics.push(f);
  if(save()){closeM();render()}
 };
-A.fabDel=id=>{if(confirm('Delete this fabric? Existing orders keep their fabric name.')){db.fabrics=db.fabrics.filter(f=>f.id!==id);if(save()){closeM();render()}}};
+A.fabDel=id=>{if(confirm('Delete this fabric? Existing orders keep their fabric name.')){const x=db.fabrics.find(f=>f.id===id);if(x&&x.ovr)unhideShared(x.ovr);db.fabrics=db.fabrics.filter(f=>f.id!==id);if(save()){closeM();render()}}};
 
 /* ---------- Tailors ---------- */
 const tlName=id=>{const t=db.tailors.find(x=>x.id===id);return t?t.name:''};

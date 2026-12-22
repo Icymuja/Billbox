@@ -248,17 +248,19 @@ const prodModal=id=>{
  <label>HSN/SAC<input id="p_hsn" value="${esc(p.hsn)}"></label><label>Unit<input id="p_unit" value="${esc(p.unit)}"></label>
  <label>Price (\u20B9)<input id="p_rate" type="number" inputmode="decimal" value="${p.rate||''}"></label>
  <label>GST %<select id="p_gst">${sel(p.gst,GR)}</select></label></div>
- <div class="bar" style="margin-top:12px"><button class="b pri" data-act="prodSave" data-id="${id||''}">Save</button><button class="b" data-act="close">Cancel</button>${id?`<button class="b del" data-act="prodDel" data-id="${id}">Delete</button>`:''}</div>`);
+ <div class="bar" style="margin-top:12px"><button class="b pri" data-act="prodSave" data-id="${id||''}">Save</button><button class="b" data-act="close">Cancel</button>${id&&!p._cat?`<button class="b del" data-act="prodDel" data-id="${id}">Delete</button>`:''}</div>`);
 };
 A.prodAdd=()=>prodModal('');
-A.prodEdit=id=>{if(roCat(db.products,id))return;prodModal(id)};
+A.prodEdit=id=>prodModal(id);
 A.prodSave=id=>{
- const p={id:id||uid(),name:gv('p_name'),hsn:gv('p_hsn'),unit:gv('p_unit')||'Nos',rate:+$('#p_rate').value||0,gst:+$('#p_gst').value};
+ const sh=id&&db.products.find(x=>x.id===id&&x._cat),oldP=db.products.find(x=>x.id===id)||{};
+ const p={id:sh?'o'+uid():(id||uid()),name:gv('p_name'),hsn:gv('p_hsn'),unit:gv('p_unit')||'Nos',rate:+$('#p_rate').value||0,gst:+$('#p_gst').value};
+ if(sh)p.ovr=id;else if(oldP.ovr)p.ovr=oldP.ovr;
  if(!p.name)return toast('Name required',1);
- if(id)db.products[db.products.findIndex(x=>x.id===id)]=p;else db.products.push(p);
+ if(sh){db.products.push(p);hideShared(id)}else if(id)db.products[db.products.findIndex(x=>x.id===id)]=p;else db.products.push(p);
  if(save()){closeM();render()}
 };
-A.prodDel=id=>{if(confirm('Delete this product?')){db.products=db.products.filter(p=>p.id!==id);if(save()){closeM();render()}}};
+A.prodDel=id=>{if(confirm('Delete this product?')){const x=db.products.find(p=>p.id===id);if(x&&x.ovr)unhideShared(x.ovr);db.products=db.products.filter(p=>p.id!==id);if(save()){closeM();render()}}};
 
 /* ---------- Terms ---------- */
 R.terms=()=>{

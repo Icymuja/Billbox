@@ -330,3 +330,4 @@ body.locked #nav{display:none}
 /* bigger text in lists and bills */
 .li{font-size:16px}.li small{font-size:13.5px}.li .badge{font-size:12.5px}
 .it{font-size:16px}.it small{font-size:13.5px}
+.card.pg .it{border-left:3px solid var(--p);padding-left:10px;margin-top:8px}

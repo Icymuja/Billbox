@@ -65,7 +65,7 @@ NT.items=()=>{
   if(late)add('bl:'+d.id+':'+Math.round(b),'wa','\uD83D\uDCB0',rupee(b)+' unpaid: '+d.no,who(d)+(d.due?' \u00B7 due '+fd(d.due):' \u00B7 billed '+fd(d.date)),'#/view/'+d.id);
  });
  const lim=+db.biz.lowStock||5;
- db.fabrics.forEach(f=>{
+ visA(db.fabrics).forEach(f=>{
   if(f._cat&&!f.stock)return;
   const s=+f.stock||0;if(s<=lim)add('fs:'+f.id+':'+Math.floor(s),'wa','\uD83E\uDDF5','Low fabric: '+f.name,+s.toFixed(2)+' m left','#/fabrics');
  });
@@ -226,7 +226,7 @@ A.bhTy=k=>{BH.ty=BH.ty===k?'':k;render()};
 /* ---------- Items: products + stitching (garment types) + fabrics in one list ---------- */
 const itemList=()=>{
  const gs=db.biz.gstStitch!=null&&db.biz.gstStitch!==''?+db.biz.gstStitch:5,gf=db.biz.gstFabric!=null&&db.biz.gstFabric!==''?+db.biz.gstFabric:5;
- return db.products.map(p=>({key:'p:'+p.id,grp:'Products',name:p.name,hsn:p.hsn||'',unit:p.unit||'Nos',rate:+p.rate||0,gst:+p.gst}))
+ return visA(db.products).map(p=>({key:'p:'+p.id,grp:'Products',name:p.name,hsn:p.hsn||'',unit:p.unit||'Nos',rate:+p.rate||0,gst:+p.gst}))
   .concat(gList().map(g=>({key:'g:'+g.id,grp:'Stitching (garment types)',name:'Stitching - '+g.name,hsn:'9988',unit:'Pcs',rate:+g.rate||0,gst:gs})))
   .concat(fList().map(f=>({key:'f:'+f.id,grp:'Fabrics',name:'Fabric - '+f.name+(f.color?' ('+f.color+')':''),hsn:'',unit:'Mtr',rate:+f.price||0,gst:gf})));
 };
@@ -240,7 +240,7 @@ R.products=()=>{
  const fill=()=>{
   const q=$('#q').value.toLowerCase(),m=x=>x.name.toLowerCase().includes(q),L=itemList();
   const P=L.filter(x=>x.key[0]==='p'&&m(x)).sort((a,b)=>a.name.localeCompare(b.name)),G=L.filter(x=>x.key[0]==='g'&&m(x)),F=L.filter(x=>x.key[0]==='f'&&m(x)).sort((a,b)=>a.name.localeCompare(b.name));
-  const sh=id=>{const p=db.products.find(x=>x.id===id);return p&&p._cat?' <span class="tg">Shared</span>':''};
+  const sh=id=>{const p=db.products.find(x=>x.id===id);return p&&p._cat?' <span class="tg">Shared</span>':p&&p.ovr?' <span class="tg">Your copy</span>':''};
   $('#lst').innerHTML=`<h3 class="sec">My products</h3>${P.map(x=>row('prodEdit',x.key.slice(2),x,sh(x.key.slice(2)))).join('')||'<p class="mut">None yet</p>'}
   <h3 class="sec">Stitching <small class="mut">from Garment types</small></h3>${G.map(x=>row('garEdit',x.key.slice(2),x)).join('')||'<p class="mut">None</p>'}
   <h3 class="sec">Fabrics <small class="mut">from Fabric inventory</small></h3>${F.map(x=>row('fabEdit',x.key.slice(2),x)).join('')||'<p class="mut">None</p>'}`;
