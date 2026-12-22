@@ -37,6 +37,8 @@ const labModal=id=>{
  modal(`<h3>${id?'Edit':'New'} labour</h3><div class="g" style="margin-top:10px"><label class="w2">Name *<input id="t_n" value="${esc(t.name)}"></label><label>Phone<input id="t_p" type="tel" value="${esc(t.phone)}"></label>
  <label>Role<select id="t_r">${sel(t.role||roles()[0],roles().map(x=>[x,x]))}</select></label><label>Rate per piece (\u20B9)<input id="t_rt" type="number" inputmode="decimal" value="${t.rate||''}"></label>
  <label class="chk w2"><input type="checkbox" id="t_off"${t.off?' checked':''}><span>Inactive (hide from new assignments)</span></label></div>
+ <div class="card"><b>Screens this person can use</b><p class="mut">Switch on what they see after logging in.</p><div class="g">${FEATS.map(f=>`<label class="chk"><input type="checkbox" id="ft_${f[0]}"${featOf(t).includes(f[0])?' checked':''}><span>${f[1]}</span></label>`).join('')}</div></div>
+ ${id?labMoney(t):''}
  ${typeof LB!=='undefined'?LB.card(Object.assign({id:id},t)):''}
  <div class="bar" style="margin-top:12px"><button class="b pri" data-act="tlSave" data-id="${id||''}">Save</button><button class="b" data-act="close">Cancel</button>${id?`<button class="b del" data-act="tlDel" data-id="${id}">Delete</button>`:''}</div>`);
 };
@@ -47,7 +49,7 @@ const labModal=id=>{
  A.tlEdit=id=>labOn()?labModal(id):oEd(id);
  A.tlSave=id=>{
   if(!labOn())return oSave(id);
-  const old=db.tailors.find(x=>x.id===id)||{},t=Object.assign({},old,{id:id||uid(),name:gv('t_n'),phone:gv('t_p'),role:$('#t_r').value,rate:+$('#t_rt').value||0,off:$('#t_off').checked?1:0});
+  const old=db.tailors.find(x=>x.id===id)||{},t=Object.assign({},old,{id:id||uid(),name:gv('t_n'),phone:gv('t_p'),role:$('#t_r').value,rate:+$('#t_rt').value||0,off:$('#t_off').checked?1:0,feat:FEATS.filter(f=>$('#ft_'+f[0])&&$('#ft_'+f[0]).checked).map(f=>f[0]).join(',')});
   if(!t.name)return toast('Name required',1);
   if(id)db.tailors[db.tailors.findIndex(x=>x.id===id)]=t;else db.tailors.push(t);
   if(save()){closeM();render()}
@@ -70,7 +72,7 @@ A.asgNew=(id,b)=>{
  ASM.id=id;ASM.li=b.dataset.l;const r=roles()[0],grp=ASM.li==='g',one=!grp&&ASM.li!=='all',l=one?d.mlines[+ASM.li]:null;
  modal(`<h3>Assign work</h3><p class="mut">${grp?'All '+esc(AS.gt||'garment')+' lines (filtered orders)':esc(d.no)+' \u00B7 '+(one?esc(lnTitle(d,l))+' \u00D7'+l.q:'all lines')}</p>
  <div class="g"><label>Role<select id="as_r" data-chg="asRole">${sel(r,roles().map(x=>[x,x]))}</select></label><label>Labour<select id="as_l">${labOpts(r)}</select></label>
- ${one?`<label>Pieces<input id="as_p" type="number" inputmode="numeric" value="${roleLeft(d,+ASM.li,r)}"></label>`:''}<label class="w2">Note (optional)<input id="as_n"></label></div>
+ ${one?`<label>Pieces<input id="as_p" type="number" inputmode="numeric" value="${roleLeft(d,+ASM.li,r)}"></label>`:''}<label class="w2">Note (optional)<input id="as_n"></label><label class="chk w2"><input type="checkbox" id="as_alt"><span>Alteration / rework</span></label></div>
  <p class="mut">${one?'Part of the pieces can go to one person and the rest to another.':'Every line gets its remaining pieces for this role.'}</p>
  <div class="bar"><button class="b pri" data-act="asgGo">Assign</button><button class="b" data-act="close">Cancel</button></div>`);
 };
@@ -83,7 +85,7 @@ A.asgGo=()=>{
  if(ASM.li==='g'){
   if(!lab)return toast('Choose labour',1);
   let n=0;
-  for(const x of asTargets()){const left=roleLeft(x.d,x.i,role);if(left<=0)continue;db.asg.push({id:uid(),doc:x.d.id,li:x.i,pcs:left,lab,role,st:'A',at:today(),note});n++}
+  for(const x of asTargets()){const left=roleLeft(x.d,x.i,role);if(left<=0)continue;db.asg.push({id:uid(),doc:x.d.id,li:x.i,pcs:left,lab,role,st:'A',at:today(),note,rt:+((db.tailors.find(z=>z.id===lab)||{}).rate)||0,alt:$('#as_alt').checked?1:0});n++}
   if(!n)return toast('Nothing left to assign for this role',1);
   if(save()){closeM();toast(n+' assignment'+(n>1?'s':'')+' created');render()}
   return;
@@ -95,7 +97,7 @@ A.asgGo=()=>{
   const left=roleLeft(d,i,role),want=ASM.li==='all'?left:+$('#as_p').value||0;
   if(want<=0)continue;
   if(want>left)return toast(`Only ${left} piece(s) left for ${role}`,1);
-  db.asg.push({id:uid(),doc:d.id,li:i,pcs:want,lab,role,st:'A',at:today(),note});n++;
+  db.asg.push({id:uid(),doc:d.id,li:i,pcs:want,lab,role,st:'A',at:today(),note,rt:+((db.tailors.find(z=>z.id===lab)||{}).rate)||0,alt:$('#as_alt').checked?1:0});n++;
  }
  if(!n)return toast('Nothing left to assign for this role',1);
  if(save()){closeM();toast(n+' assignment'+(n>1?'s':'')+' created');render()}
@@ -130,6 +132,33 @@ A.asgBack=id=>modal(`<h3>Send back</h3><p class="mut">The work returns to the la
 A.asgBackGo=id=>{const a=db.asg.find(x=>x.id===id);if(!a)return;a.st='A';a.note=gv('sb_n')||a.note||'';delete a.dAt;if(save()){closeM();render()}};
 
 /* ---------- Assignments board ---------- */
+/* ---------- per-labour screens (what the labourer sees on their phone) ---------- */
+const FEATS=[['jobs','New job orders'],['ms','See measurements'],['alt','Alterations'],['done','Completed work'],['earn','Total earnings'],['pay','Payments & pending']];
+const FDEF='jobs,ms,done';
+const featOf=t=>String(t&&t.feat!=null?t.feat:FDEF).split(',').filter(Boolean);
+const rateOf=(a,t)=>a.rt!=null?+a.rt||0:+((t||{}).rate)||0;
+const labEarn=t=>db.asg.filter(a=>a.lab===t.id&&a.st==='V').reduce((s,a)=>s+(+a.pcs||0)*rateOf(a,t),0);
+const labPaid=t=>(db.lpay||[]).filter(p=>p.lab===t.id).reduce((s,p)=>s+(+p.amt||0),0);
+const labPays=t=>(db.lpay||[]).filter(p=>p.lab===t.id).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.id||'').localeCompare(a.id||''));
+const labMoney=t=>{
+ const e=labEarn(t),p=labPaid(t),pays=labPays(t).slice(0,5);
+ return `<div class="card"><b>Earnings &amp; payments</b><div class="sum"><div><b>\u20B9${n2(e)}</b><small>Earned (verified)</small></div><div><b>\u20B9${n2(p)}</b><small>Paid</small></div><div><b class="${e-p>0.005?'warn':''}">\u20B9${n2(e-p)}</b><small>Pending</small></div></div>
+ ${pays.map(x=>`<div class="row" style="margin:6px 0 0"><small>${fd(x.date)} \u00B7 ${esc(x.kind||'Payment')}${x.note?' \u00B7 '+esc(x.note):''}</small><span>\u20B9${n2(x.amt)} <button class="b sm del" data-act="lpDel" data-id="${x.id}" data-t="${t.id}">\u2715</button></span></div>`).join('')}
+ <div class="bar" style="margin-top:8px"><button class="b sm pri" data-act="lpAdd" data-id="${t.id}">+ Payment / advance</button></div></div>`;
+};
+A.lpAdd=id=>{
+ const t=db.tailors.find(x=>x.id===id);if(!t)return;
+ modal(`<h3>Pay ${esc(t.name)}</h3><p class="mut">Pending now: \u20B9${n2(labEarn(t)-labPaid(t))}</p><div class="g"><label>Amount (\u20B9)<input id="lp_a" type="number" inputmode="decimal"></label><label>Date<input id="lp_d" type="date" value="${today()}"></label>
+ <label>Type<select id="lp_k">${sel('Payment',['Payment','Advance'].map(x=>[x,x]))}</select></label><label>Note<input id="lp_n"></label></div>
+ <div class="bar"><button class="b pri" data-act="lpSave" data-id="${id}">Save</button><button class="b" data-act="labBack" data-id="${id}">Cancel</button></div>`);
+};
+A.labBack=id=>labModal(id);
+A.lpSave=id=>{
+ const a=+$('#lp_a').value;if(!(a>0))return toast('Enter the amount',1);
+ db.lpay=db.lpay||[];db.lpay.push({id:uid(),lab:id,date:$('#lp_d').value||today(),amt:a,kind:$('#lp_k').value,note:gv('lp_n')});
+ if(save()){toast('Saved');labModal(id)}
+};
+A.lpDel=(id,b)=>{if(!confirm('Remove this payment?'))return;db.lpay=(db.lpay||[]).filter(p=>p.id!==id);if(save())labModal(b.dataset.t)};
 const AS={tab:'ord',q:'',gt:''};
 const asOpen=()=>{const q=AS.q.trim().toLowerCase();return db.docs.filter(d=>isOrd(d.type)&&d.status==='Open'&&(d.mlines||[]).length&&(!q||(d.no+' '+(d.cu.company||'')+' '+(d.cu.name||'')).toLowerCase().includes(q))).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')||a.no.localeCompare(b.no))};
 const asGarNames=()=>[...new Set(asOpen().flatMap(d=>d.mlines.map(l=>l.i)).filter(Boolean))].sort((a,b)=>a.localeCompare(b));

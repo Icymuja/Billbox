@@ -4,7 +4,7 @@
    in the cloud, so two phones can never issue the same number. Offline bills are DRAFT-xxxx until
    the phone is online. GST bills (INV) are never created offline. */
 const SY={K:'invapp_sync',st:{on:0,base:{},pull:0,last:0},err:'',quiet:0,lid:null,q:Promise.resolve(),queued:0,tm:0};
-const SK={d:'docs',c:'clients',p:'products',t:'terms',g:'garments',f:'fabrics',w:'tailors',x:'exps',a:'asg'};
+const SK={d:'docs',c:'clients',p:'products',t:'terms',g:'garments',f:'fabrics',w:'tailors',x:'exps',a:'asg',y:'lpay'};
 const CATK={p:1,g:1,f:1}; /* products, garments, fabrics: the admin's list is shared to every account (one way) */
 CLOUD.project='tailorbill-e959a';
 SY.load=()=>{try{const s=JSON.parse(localStorage.getItem(SY.K)||'null');if(s&&s.base)SY.st=s}catch(e){}};

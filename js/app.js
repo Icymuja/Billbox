@@ -78,7 +78,7 @@ document.addEventListener('keydown',e=>{
 
 /* bottom navigation; deeper pages highlight the tab they belong to */
 const NAV=[['dash','Home','\uD83C\uDFE0'],['orders','Orders','\u2702\uFE0F'],['billing','Billing','\uD83E\uDDFE'],['reports','Reports','\uD83D\uDCCA'],['settings','Settings','\u2699\uFE0F']];
-const drawNav=()=>{const L=typeof EM!=='undefined'&&EM.on()?EM.nav:NAV.concat(typeof CL!=='undefined'&&CL.isAdmin&&CL.isAdmin()?[['admin','Admin','\uD83D\uDD11']]:[]);$('#nav').innerHTML=L.map(n=>`<a href="#/${n[0]}" data-t="${n[0]}"><span>${n[2]}</span>${n[1]}</a>`).join('')};
+const drawNav=()=>{const L=typeof EM!=='undefined'&&EM.on()?EM.navL():NAV.concat(typeof CL!=='undefined'&&CL.isAdmin&&CL.isAdmin()?[['admin','Admin','\uD83D\uDD11']]:[]);$('#nav').innerHTML=L.map(n=>`<a href="#/${n[0]}" data-t="${n[0]}"><span>${n[2]}</span>${n[1]}</a>`).join('')};
 drawNav();
 
 function render(){
@@ -86,7 +86,7 @@ function render(){
  closeM();LM=null;drawNav();
  const [p0,a]=location.hash.slice(2).split('/');
  if(typeof EM!=='undefined'&&EM.on()){      /* employee: only My work / Completed */
-  const q=p0==='mydone'?'mydone':'mywork';
+  const q=EM.route(p0);
   document.querySelectorAll('#nav a').forEach(x=>x.classList.toggle('on',x.dataset.t===q));
   R[q](a);scrollTo(0,0);return;
  }

@@ -4,7 +4,7 @@
    Nothing of the owner's data is loaded here - only the assignments of this code.
    ===================================================================== */
 const EL={step:'code',code:'',lab:null,err:'',busy:0,name:''};
-const EM={K:'invapp_emp',Q:'invapp_empq',list:[],lid:0,err:'',nav:[['mywork','My work','\uD83D\uDCCB'],['mydone','Completed','\u2705']]};
+const EM={K:'invapp_emp',Q:'invapp_empq',list:[],sum:null,lid:0,err:'',nav:[['mywork','My work','\uD83D\uDCCB'],['mydone','Completed','\u2705']]};
 CL.isEmp=()=>{const a=CL.auth();return !!(a&&a.emp)};
 EM.on=()=>CL.isEmp();
 const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')||d}catch(e){return d}};
@@ -112,12 +112,21 @@ A.elForgot=async()=>{
 };
 
 /* ---------- employee data: only my assignments ---------- */
-EM.load=()=>{const c=rd(EM.K,{});EM.list=(c.code===(CL.auth()||{}).code&&c.list)||[]};
-EM.persist=()=>wr(EM.K,{code:(CL.auth()||{}).code,list:EM.list});
+EM.load=()=>{const c=rd(EM.K,{}),ok=c.code===(CL.auth()||{}).code;EM.list=(ok&&c.list)||[];EM.sum=(ok&&c.sum)||null};
+EM.persist=()=>wr(EM.K,{code:(CL.auth()||{}).code,list:EM.list,sum:EM.sum});
+/* screens the owner switched on for this person */
+EM.feats=()=>String(EM.sum&&EM.sum.feat!=null?EM.sum.feat:'jobs,ms,done').split(',').filter(Boolean);
+EM.has=k=>EM.feats().includes(k);
+const EMS=[['jobs','mywork','New jobs','\uD83D\uDCCB'],['alt','myalt','Alterations','\uD83D\uDD27'],['done','mydone','Completed','\u2705'],['earn','myearn','Earnings','\uD83D\uDCB0'],['pay','mypay','Payments','\uD83C\uDFE6']];
+EM.navL=()=>{const L=EMS.filter(x=>EM.has(x[0])).map(x=>[x[1],x[2],x[3]]);return L.length?L:[['mywork','My work','\uD83D\uDCCB']]};
+EM.route=r=>{const L=EM.navL().map(x=>x[0]);return L.includes(r)?r:L[0]};
 EM.q=()=>rd(EM.Q,[]);
-EM.show=()=>{if(EM.on()&&['mywork','mydone'].includes(routeOf())&&!$('#modal.on'))try{render()}catch(e){}};
+EM.show=()=>{if(EM.on()&&['mywork','mydone','myalt','myearn','mypay'].includes(routeOf())&&!$('#modal.on'))try{render()}catch(e){}};
 EM.merge=snaps=>{
  const q=EM.q(),pend={};q.forEach(x=>pend[x.id]=x);
+ const sm=snaps.find(s=>s.id.indexOf('sum_')===0);EM.sum=sm?sm.data:EM.sum;
+ snaps=snaps.filter(s=>s.id.indexOf('sum_')!==0);
+ try{drawNav()}catch(e){}
  EM.list=snaps.map(s=>Object.assign({id:s.id},s.data)).map(x=>pend[x.id]&&x.st==='A'?Object.assign(x,{st:'D',dAt:pend[x.id].dAt,lnote:pend[x.id].lnote}):x);
  EM.persist();EM.show();
 };
@@ -167,7 +176,7 @@ setTimeout(()=>{if(EM.on())EM.start()},500);
 /* ---------- screens ---------- */
 const emDue=d=>d?`<span${d<today()?' class="wn"':''}>due ${fd(d)}</span>`:'';
 const emMsL=x=>{try{return x.msj?JSON.parse(x.msj):(x.ms||[])}catch(e){return[]}};
-const emMs=x=>emMsL(x).length?`<div class="mc2">${emMsL(x).map(m=>`<div><small>${esc(Array.isArray(m)?m[0]:m.l)}</small><b>${esc(Array.isArray(m)?m[1]:m.v)}</b></div>`).join('')}</div>`:'';
+const emMs=x=>EM.has('ms')&&emMsL(x).length?`<div class="mc2">${emMsL(x).map(m=>`<div><small>${esc(Array.isArray(m)?m[0]:m.l)}</small><b>${esc(Array.isArray(m)?m[1]:m.v)}</b></div>`).join('')}</div>`:'';
 const EF={gt:'',from:'',q:''};
 const emFilt=L=>L.filter(x=>(!EF.gt||(x.gt||x.g)===EF.gt)&&(!EF.from||(x.at||x.dAt||'')>=EF.from)&&(!EF.q||(x.no+' '+x.g).toLowerCase().includes(EF.q.toLowerCase())));
 const emBar=L=>{
@@ -185,8 +194,8 @@ A.efGt=id=>{EF.gt=id==='-'?'':id;try{render()}catch(e){}};
 /* one card per order (job order), pieces inside it */
 const emGroups=L=>{const by={};L.forEach(x=>(by[x.no]=by[x.no]||[]).push(x));return Object.keys(by).sort((p,q)=>(by[p][0].due||'9').localeCompare(by[q][0].due||'9')||p.localeCompare(q)).map(k=>({no:k,rows:by[k]}))};
 R.mywork=()=>{
- const a=CL.auth()||{},all=EM.list.filter(x=>x.st==='A'),L=emFilt(all),pc=L.reduce((s,x)=>s+(+x.q||0),0);
- const draw=()=>{const L2=emFilt(EM.list.filter(x=>x.st==='A'));$('#emlst').innerHTML=emGroups(L2).map(g=>`<div class="card"><div class="row" style="margin:0"><b>${esc(g.no)}</b><small>${emDue(g.rows[0].due)}</small></div>
+ const a=CL.auth()||{},all=EM.list.filter(x=>x.st==='A'&&!x.alt),L=emFilt(all),pc=L.reduce((s,x)=>s+(+x.q||0),0);
+ const draw=()=>{const L2=emFilt(EM.list.filter(x=>x.st==='A'&&!x.alt));$('#emlst').innerHTML=emGroups(L2).map(g=>`<div class="card"><div class="row" style="margin:0"><b>${esc(g.no)}</b><small>${emDue(g.rows[0].due)}</small></div>
   ${g.rows.map(x=>`<div class="asr"><div class="row" style="margin:0"><b>${esc(x.g)}</b><b>\u00D7${x.q}</b></div><small>${esc(x.role||'')}${x.sub?' \u00B7 '+esc(x.sub):''}${x.at?' \u00B7 assigned '+fd(x.at):''}</small>${x.note?`<small>Note: ${esc(x.note)}</small>`:''}${emMs(x)}
   <button class="b pri" style="margin-top:8px" data-act="empDone" data-id="${x.id}">Mark complete</button></div>`).join('')}</div>`).join('')||'<div class="empty"><span>\uD83C\uDF89</span><b>No work assigned</b><small>New work appears here when your owner assigns it.</small></div>'};
  app.innerHTML=`<div class="row"><h2>My work</h2></div><p class="mut">${esc(a.name||'')}${a.role?' \u00B7 '+esc(a.role):''}</p>
@@ -195,11 +204,33 @@ R.mywork=()=>{
  <div class="bar" style="margin-top:14px"><button class="b" data-act="empRef">Refresh</button><button class="b del" data-act="empOut">Log out</button></div>`;
  emLst=draw;draw();emBind();
 };
+R.myalt=()=>{
+ const all=EM.list.filter(x=>x.st==='A'&&x.alt);
+ const draw=()=>{const L=emFilt(all);$('#emlst').innerHTML=emGroups(L).map(g=>`<div class="card"><div class="row" style="margin:0"><b>${esc(g.no)}</b><small>${emDue(g.rows[0].due)}</small></div>
+  ${g.rows.map(x=>`<div class="asr"><div class="row" style="margin:0"><b>${esc(x.g)}</b><b>\u00D7${x.q}</b></div><small>\uD83D\uDD27 Alteration \u00B7 ${esc(x.role||'')}${x.sub?' \u00B7 '+esc(x.sub):''}</small>${x.note?`<small>Note: ${esc(x.note)}</small>`:''}${emMs(x)}
+  <button class="b pri" style="margin-top:8px" data-act="empDone" data-id="${x.id}">Mark complete</button></div>`).join('')}</div>`).join('')||'<div class="empty"><span>\uD83D\uDD27</span><b>No alterations</b><small>Rework your owner sends appears here.</small></div>'};
+ app.innerHTML=`<h2>Alterations</h2>${emBar(all)}<div id="emlst"></div>`;emLst=draw;draw();emBind();
+};
 R.mydone=()=>{
  const all=EM.list.filter(x=>x.st!=='A');
- const draw=()=>{const L=emFilt(all).sort((p,q)=>(q.dAt||'').localeCompare(p.dAt||'')).slice(0,120);$('#emlst').innerHTML=L.map(x=>`<div class="card"><div class="row" style="margin:0"><b>${esc(x.no)} \u00B7 ${esc(x.g)}</b><b>\u00D7${x.q}</b></div><small>${esc(x.role||'')}${x.sub?' \u00B7 '+esc(x.sub):''} \u00B7 ${x.dAt?'done '+fd(x.dAt):''}</small>${emMs(x)}<span class="badge ${x.st==='V'?'Paid':'Partial'}">${x.st==='V'?'Verified':'Waiting for check'}</span>${x.lnote?`<small>Your note: ${esc(x.lnote)}</small>`:''}</div>`).join('')||'<div class="empty"><span>\uD83D\uDCCB</span><b>Nothing completed yet</b></div>'};
+ const draw=()=>{const L=emFilt(all).sort((p,q)=>(q.dAt||'').localeCompare(p.dAt||'')).slice(0,120);$('#emlst').innerHTML=L.map(x=>`<div class="card"><div class="row" style="margin:0"><b>${esc(x.no)} \u00B7 ${esc(x.g)}</b><b>\u00D7${x.q}</b></div><small>${x.alt?'\uD83D\uDD27 Alteration \u00B7 ':''}${esc(x.role||'')}${x.sub?' \u00B7 '+esc(x.sub):''} \u00B7 ${x.dAt?'done '+fd(x.dAt):''}</small>${emMs(x)}<span class="badge ${x.st==='V'?'Paid':'Partial'}">${x.st==='V'?'Verified':'Waiting for check'}</span>${x.lnote?`<small>Your note: ${esc(x.lnote)}</small>`:''}</div>`).join('')||'<div class="empty"><span>\uD83D\uDCCB</span><b>Nothing completed yet</b></div>'};
  app.innerHTML=`<h2>Completed</h2>${emBar(all)}<div id="emlst"></div>`;
  emLst=draw;draw();emBind();
+};
+/* money: pieces x rate, counted once the owner has verified the work */
+const emAmt=x=>(+x.q||0)*(+x.rt||0);
+const emEarn=()=>{const V=EM.list.filter(x=>x.st==='V'),D=EM.list.filter(x=>x.st==='D'),mo=today().slice(0,7);return{V,D,tot:V.reduce((s,x)=>s+emAmt(x),0),wait:D.reduce((s,x)=>s+emAmt(x),0),mon:V.filter(x=>(x.vAt||x.dAt||'').slice(0,7)===mo).reduce((s,x)=>s+emAmt(x),0),pcs:V.reduce((s,x)=>s+(+x.q||0),0)}};
+const emPays=()=>{try{return JSON.parse((EM.sum&&EM.sum.pays)||'[]')}catch(e){return[]}};
+R.myearn=()=>{
+ const e=emEarn(),L=e.V.slice().sort((p,q)=>(q.vAt||q.dAt||'').localeCompare(p.vAt||p.dAt||'')).slice(0,80);
+ app.innerHTML=`<h2>Earnings</h2><div class="sum"><div><b>\u20B9${n2(e.tot)}</b><small>Total earned</small></div><div><b>\u20B9${n2(e.mon)}</b><small>This month</small></div><div><b>\u20B9${n2(e.wait)}</b><small>Waiting for check</small></div></div>
+ <p class="mut">${e.pcs} pieces verified. Money is counted after your owner verifies the work.</p>
+ ${L.map(x=>`<div class="card"><div class="row" style="margin:0"><b>${esc(x.no)} \u00B7 ${esc(x.g)}</b><b>\u20B9${n2(emAmt(x))}</b></div><small>${x.q} \u00D7 \u20B9${n2(x.rt||0)} \u00B7 ${fd(x.vAt||x.dAt)}${x.alt?' \u00B7 alteration':''}</small></div>`).join('')||'<div class="empty"><span>\uD83D\uDCB0</span><b>No verified work yet</b></div>'}`;
+};
+R.mypay=()=>{
+ const e=emEarn(),paid=+(EM.sum&&EM.sum.paid)||0,pend=e.tot-paid,P=emPays();
+ app.innerHTML=`<h2>Payments</h2><div class="sum"><div><b>\u20B9${n2(e.tot)}</b><small>Earned</small></div><div><b>\u20B9${n2(paid)}</b><small>Received</small></div><div><b class="${pend>0.005?'warn':''}">\u20B9${n2(pend)}</b><small>Pending</small></div></div>
+ <h3 class="sec">Received</h3>${P.map(p=>`<div class="card"><div class="row" style="margin:0"><b>\u20B9${n2(p.a)}</b><small>${fd(p.d)}</small></div><small>${esc(p.k||'Payment')}${p.n?' \u00B7 '+esc(p.n):''}</small></div>`).join('')||'<div class="empty"><span>\uD83C\uDFE6</span><b>No payments yet</b></div>'}`;
 };
 A.empDone=id=>{
  const x=EM.list.find(y=>y.id===id);if(!x)return;
