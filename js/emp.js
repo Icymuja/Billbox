@@ -185,7 +185,7 @@ A.efGt=id=>{EF.gt=id==='-'?'':id;try{render()}catch(e){}};
 /* one card per order (job order), pieces inside it */
 const emGroups=L=>{const by={};L.forEach(x=>(by[x.no]=by[x.no]||[]).push(x));return Object.keys(by).sort((p,q)=>(by[p][0].due||'9').localeCompare(by[q][0].due||'9')||p.localeCompare(q)).map(k=>({no:k,rows:by[k]}))};
 R.mywork=()=>{
- const a=CL.auth(),all=EM.list.filter(x=>x.st==='A'),L=emFilt(all),pc=L.reduce((s,x)=>s+(+x.q||0),0);
+ const a=CL.auth()||{},all=EM.list.filter(x=>x.st==='A'),L=emFilt(all),pc=L.reduce((s,x)=>s+(+x.q||0),0);
  const draw=()=>{const L2=emFilt(EM.list.filter(x=>x.st==='A'));$('#emlst').innerHTML=emGroups(L2).map(g=>`<div class="card"><div class="row" style="margin:0"><b>${esc(g.no)}</b><small>${emDue(g.rows[0].due)}</small></div>
   ${g.rows.map(x=>`<div class="asr"><div class="row" style="margin:0"><b>${esc(x.g)}</b><b>\u00D7${x.q}</b></div><small>${esc(x.role||'')}${x.sub?' \u00B7 '+esc(x.sub):''}${x.at?' \u00B7 assigned '+fd(x.at):''}</small>${x.note?`<small>Note: ${esc(x.note)}</small>`:''}${emMs(x)}
   <button class="b pri" style="margin-top:8px" data-act="empDone" data-id="${x.id}">Mark complete</button></div>`).join('')}</div>`).join('')||'<div class="empty"><span>\uD83C\uDF89</span><b>No work assigned</b><small>New work appears here when your owner assigns it.</small></div>'};

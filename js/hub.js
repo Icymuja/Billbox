@@ -257,7 +257,7 @@ R.settings=()=>{
  const ROWS=[['set/profile','\uD83C\uDFEA','Profile',b.name||'Shop name, address, tax number, logo'],['set/invoice','\uD83E\uDDFE','Invoice settings','Numbers, design, tax, payment details, terms'],['set/orders','\u2702\uFE0F','Order settings','Measurements, delivery days, stitching defaults'],['set/account','\uD83D\uDC64','Account & phones',a?a.email:(hasCl()?'Not signed in':'Works in the installed app')],['set/data','\uD83D\uDCBE','Backup & data','Export, import, share the app']];
  app.innerHTML=`<h2>Settings</h2><div class="mg one">${ROWS.map(x=>`<div data-act="nav" data-id="${x[0]}"><span>${x[1]}</span><div><b>${x[2]}</b><small>${esc(x[3])}</small></div><em>\u203A</em></div>`).join('')}</div><p class="mut" style="margin-top:14px">TailorBill v${APPV} \u00B7 data v${VER} \u00B7 <a href="#/update">Check for update</a></p>`;
 };
-const numRows=keys=>keys.map(t=>`<div class="g" style="grid-template-columns:1.3fr 1fr .8fr;margin-bottom:8px"><label>${TYPES[t].n} prefix<input id="n_p_${t}" value="${esc(db.seq[t].prefix)}"></label><label>Next no.<input id="n_n_${t}" type="number" value="${db.seq[t].next}"${syOn()?' disabled':''}></label><label>Digits<input id="n_d_${t}" type="number" min="1" max="8" value="${db.seq[t].pad}"></label></div>`).join('');
+const numRows=keys=>keys.map(t=>`<div class="g" style="grid-template-columns:1.3fr 1fr .8fr;margin-bottom:8px"><label>${TYPES[t].n} prefix<input id="n_p_${t}" value="${esc(db.seq[t].prefix)}"></label><label>Next no.<input id="n_n_${t}" type="number" value="${db.seq[t].next}"></label><label>Digits<input id="n_d_${t}" type="number" min="1" max="8" value="${db.seq[t].pad}"></label></div>`).join('');
 const numSave=keys=>{
  const ns={};
  for(const t of keys){
@@ -285,7 +285,7 @@ R.set=a=>{
   <label class="w2">Default tax<select id="s_tax">${sel(b.defTax||'CS',[['CS','GST: CGST + SGST'],['N','No GST']])}</select></label>
   <label>Payment due after (days)<input id="s_due" type="number" inputmode="numeric" value="${b.dueDays||''}" placeholder="e.g. 15"></label>
   <label class="w2">Payment instructions (bank / UPI)<textarea id="s_pay" rows="4">${esc(payOf(b))}</textarea></label></div></div>
-  <div class="card"><h3>Bill numbers</h3><p class="mut">Each type has its own series: GST bills and non-GST bills never share numbers. Numbers are given in order with no gaps. Bills can be voided, never deleted.${syOn()?' While sync is on, the cloud keeps the next number.':''}</p>${numRows(INVK)}</div>
+  <div class="card"><h3>Bill numbers</h3><p class="mut">Each type has its own series: GST bills and non-GST bills never share numbers. Numbers are given in order with no gaps. Bills can be voided, never deleted.${syOn()?' While sync is on, a changed next number is also saved in the cloud (needs internet) so every phone continues from it.':''}</p>${numRows(INVK)}</div>
   <div class="mg one"><div data-act="nav" data-id="terms"><span>\uD83D\uDCDC</span><div><b>Terms &amp; conditions</b><small>${db.terms.length} saved</small></div><em>\u203A</em></div></div>
   <button class="b pri big" data-act="setInvoice" style="margin-top:12px">Save invoice settings</button>`,
  orders:()=>`<div class="row"><h2>Order settings</h2>${back()}</div>
@@ -314,15 +314,27 @@ A.setProfile=()=>{
  db.biz={...db.biz,name:gv('s_name'),email:gv('s_email'),phone:gv('s_phone'),addr:gv('s_addr'),gstLabel:gv('s_gl')||'GSTIN',gstin:gv('s_gstin').toUpperCase(),state:gv('s_state')};
  if(save())toast('Profile saved');
 };
-A.setInvoice=()=>{
+/* with sync on the cloud counter is the source of truth: write the new next number there first */
+const numCloud=async ns=>{
+ if(!syOn())return true;
+ for(const t in ns){
+  if(ns[t].next===db.seq[t].next)continue;
+  try{if(!SY.net())throw new Error('No internet');await SY.setCounter(t,ns[t].next-1)}
+  catch(e){toast('Next number not changed: '+(CL.msg?CL.msg(e):e.message)+'. Connect to the internet and try again',1);return false}
+ }
+ return true;
+};
+A.setInvoice=async()=>{
  const ns=numSave(INVK);if(!ns)return;
+ if(!await numCloud(ns))return;
  db.biz={...db.biz,defTpl:$('#s_tpl').value,accent:$('#s_ac').value,defTax:$('#s_tax').value,dueDays:+$('#s_due').value||0,pay:$('#s_pay').value.trim()};
  ['bank','acc','ifsc','upi'].forEach(k=>delete db.biz[k]);
  db.seq=Object.assign({},db.seq,ns);
  if(save())toast('Invoice settings saved');
 };
-A.setOrders=()=>{
+A.setOrders=async()=>{
  const ns=numSave(ORDK);if(!ns)return;
+ if(!await numCloud(ns))return;
  db.biz={...db.biz,delDays:+$('#s_dd').value||0,defPri:$('#s_pri').value,lowStock:+$('#s_ls').value||5,gstStitch:+$('#s_gs').value,gstFabric:+$('#s_gf').value,mfields:$('#s_mf').value.trim()||MF};
  db.seq=Object.assign({},db.seq,ns);
  if(save())toast('Order settings saved');

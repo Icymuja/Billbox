@@ -99,14 +99,14 @@ details.more[open]>summary{margin-bottom:12px}
 
 /* ===== document (A4 = 794px wide, scaled to fit on screen) ===== */
 .paper{background:#fff;border:1px solid var(--bd);border-radius:6px;overflow:hidden}
-.doc{width:794px;min-height:1123px;padding:36px 40px;font-size:12px;line-height:1.4;color:#111;background:#fff;--ac:#4f46e5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.doc{width:794px;min-height:1123px;padding:36px 40px;font-size:14px;line-height:1.45;color:#111;background:#fff;--ac:#4f46e5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .doc small{display:inline;color:#555;font-size:.9em}
 .doc b{font-weight:700}
 .doc .hd{display:flex;align-items:flex-start;gap:12px;padding-bottom:12px;border-bottom:1px solid #9ca3af}
 .doc .lgw{width:90px;flex:none}
 .doc .lgw img{max-width:80px;max-height:44px;display:block}
-.doc .bz{flex:1;text-align:center;font-size:11px}
-.doc .bn{font-size:17px;font-weight:700;text-transform:uppercase}
+.doc .bz{flex:1;text-align:center;font-size:13px}
+.doc .bn{font-size:19px;font-weight:700;text-transform:uppercase}
 .doc .ttl{width:100px;flex:none;text-align:right;font-size:17px;font-weight:700;text-transform:uppercase;line-height:1.25;color:#0b1b3a}
 .doc .mt{display:flex;justify-content:space-between;gap:16px;margin:12px 0 14px}
 .doc .bt{line-height:1.45}
@@ -115,7 +115,7 @@ details.more[open]>summary{margin-bottom:12px}
 .doc .vd{color:#b91c1c;font-weight:700}
 .doc table{width:100%;border-collapse:collapse;font-size:inherit}
 .doc .dtb th.r,.doc .dtb td.r{text-align:right}
-.doc .dtb th{background:#f1f3f7;text-align:left;padding:7px 6px;border-top:1px solid #9ca3af;border-bottom:1px solid #9ca3af;font-size:11px;text-transform:uppercase}
+.doc .dtb th{background:#f1f3f7;text-align:left;padding:7px 6px;border-top:1px solid #9ca3af;border-bottom:1px solid #9ca3af;font-size:12.5px;text-transform:uppercase}
 .doc .dtb td{padding:7px 6px;border-bottom:1px solid #e5e7eb;vertical-align:top}
 .doc .dtb th:first-child,.doc .dtb td:first-child{width:28px}
 .doc .r{text-align:right}
@@ -149,7 +149,7 @@ details.more[open]>summary{margin-bottom:12px}
 .doc.t3 .ttl{font-weight:300;letter-spacing:3px;font-size:20px;color:#111}
 .doc.t3 .dtb th{background:none;border-top:0;border-bottom:1px solid #111}
 .doc.t3 .dtb td{border-bottom:1px solid #f0f0f0}
-.doc.t3 .tt tr.gt td{background:none;border-top:2px solid #111;border-bottom:0;font-size:14px}
+.doc.t3 .tt tr.gt td{background:none;border-top:2px solid #111;border-bottom:0;font-size:16px}
 /* design 4: Bordered */
 .doc.t4{outline:1px solid #111;outline-offset:-14px}
 .doc.t4 .hd{border-bottom:1px solid #111}
@@ -164,7 +164,7 @@ details.more[open]>summary{margin-bottom:12px}
 .doc.t5 .hd{flex-wrap:wrap;border-bottom:3px double var(--ac)}
 .doc.t5 .ttl{order:-1;width:100%;text-align:center;font-size:24px;letter-spacing:4px;color:var(--ac)}
 .doc.t5 .dtb th{background:none;color:var(--ac);border-top:2px solid var(--ac);border-bottom:2px solid var(--ac)}
-.doc.t5 .tt tr.gt td{background:none;color:var(--ac);border-top:2px solid var(--ac);border-bottom:0;font-size:14px}
+.doc.t5 .tt tr.gt td{background:none;color:var(--ac);border-top:2px solid var(--ac);border-bottom:0;font-size:16px}
 
 /* tailor measurement slip */
 .doc.slip .ttl{width:150px;font-size:15px}
@@ -326,3 +326,7 @@ body.locked #nav{display:none}
 #toast:not(.show){transform:translateX(-50%) translateY(14px)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media print{.pb2,.trw,.call{display:none!important}}
+
+/* bigger text in lists and bills */
+.li{font-size:16px}.li small{font-size:13.5px}.li .badge{font-size:12.5px}
+.it{font-size:16px}.it small{font-size:13.5px}

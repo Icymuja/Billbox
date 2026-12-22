@@ -37,6 +37,8 @@ SY.counter=async t=>{
  const v=data&&data.writeResults&&data.writeResults[0]&&data.writeResults[0].transformResults&&data.writeResults[0].transformResults[0];
  const n=v&&+v.integerValue;if(!n)throw new Error('Bad number reply');return n;
 };
+/* owner changes the next number: the cloud counter holds the last number used */
+SY.setCounter=async(t,n)=>{const FS=CL.plug('FirebaseFirestore');await CL.race(FS.setDocument({reference:CL.path('counters',t),data:{n}}),15000)};
 SY.fmt=(t,n)=>{const s=db.seq[t];return s.prefix+String(n).padStart(s.pad,'0')};
 /* other documents refer to a bill by its number text; follow the change from DRAFT-x to the real number */
 SY.renum=(a,b)=>{db.docs.forEach(x=>{['ref','from','ord','inv','invNo'].forEach(f=>{if(x[f]===a)x[f]=b});if(Array.isArray(x.dn))x.dn=x.dn.map(v=>v===a?b:v)})};
