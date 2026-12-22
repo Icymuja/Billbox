@@ -13,6 +13,30 @@ const gKey=g=>String(g.name||'').trim().toLowerCase().replace(/\s+/g,' ');
 const fKey=f=>(String(f.name||'').trim()+'|'+String(f.color||'').trim()).toLowerCase().replace(/\s+/g,' ');
 const gList=()=>uniqBy(db.garments.slice().sort((a,b)=>(!!b._cat-!!a._cat)),gKey).sort((a,b)=>a.name.localeCompare(b.name));
 const fList=()=>uniqBy(db.fabrics.slice().sort((a,b)=>(!!b._cat-!!a._cat)),fKey).sort((a,b)=>a.name.localeCompare(b.name)||String(a.color||'').localeCompare(String(b.color||'')));
+/* merge garment types that share a name (older data / two phones); orders are re-pointed to the one kept */
+const dedupeGar=()=>{
+ const keep={},drop={};
+ db.garments.slice().sort((a,b)=>(!!b._cat-!!a._cat)).forEach(g=>{const k=gKey(g);if(keep[k])drop[g.id]=keep[k].id;else keep[k]=g});
+ if(!Object.keys(drop).length)return false;
+ db.garments=db.garments.filter(g=>!drop[g.id]);
+ db.docs.forEach(d=>(d.mlines||[]).forEach(l=>{if(l.gid&&drop[l.gid])l.gid=drop[l.gid]}));
+ return true;
+};
+/* remove duplicate garments / fabrics (same name; fabric = name + colour). Shared admin copies win; lines are re-pointed. */
+const dedupeMasters=()=>{
+ let ch=0;
+ const run=(arr,key,field)=>{
+  const keep=new Map(),drop=new Map();
+  arr.slice().sort((a,b)=>(!!b._cat-!!a._cat)).forEach(x=>{const k=key(x);if(!k.replace('|',''))return;if(keep.has(k)){if(!x._cat)drop.set(x.id,keep.get(k).id)}else keep.set(k,x)});
+  if(!drop.size)return arr;
+  ch+=drop.size;
+  db.docs.forEach(d=>(d.mlines||[]).forEach(l=>{if(drop.has(l[field]))l[field]=drop.get(l[field])}));
+  return arr.filter(x=>!drop.has(x.id));
+ };
+ db.garments=run(db.garments,gKey,'gid');
+ db.fabrics=run(db.fabrics,fKey,'fid');
+ return ch;
+};
 const gOf=l=>db.garments.find(g=>g.id===l.gid)||db.garments.find(g=>g.name.toLowerCase()===String(l.i||'').toLowerCase())||null;
 const fabLabel=L=>{
  if(L.fm==='S'){const f=db.fabrics.find(x=>x.id===L.fid);return f?f.name+(f.color?' - '+f.color:''):''}
@@ -102,7 +126,7 @@ const lineDraw=()=>{
   :`<label>Fabric description / colour (optional)<input data-lm="fd" value="${esc(L.fd)}" placeholder="e.g. Navy blue linen"></label>`}
  <h3 style="margin:12px 0 6px">Measurements${L.sz?` <span class="badge Paid">${esc(L.sz)}</span>`:''} <span class="mut" style="text-transform:none">(${g?g.unit:'in'})</span></h3>
  ${g&&Object.keys(g.sizes||{}).length?`<div class="chips"><small style="align-self:center">Presets</small>${Object.keys(g.sizes).map(s=>`<button class="chip${L.sz===s?' on':''}" data-act="linePreset" data-id="${esc(s)}">${esc(s)}</button>`).join('')}</div>`:''}
- <div class="g mg3">${flds.map(f=>`<label>${esc(f.l)}${f.req?' *':''}<input data-mk="${esc(f.l)}" data-u="${g?g.unit:(L.u||'in')}" inputmode="decimal" enterkeyhint="next" placeholder="##.##" value="${esc((L.m||{})[f.l])}" autocomplete="off"></label>`).join('')}</div>
+ <div class="g mg3">${flds.map(f=>`<label>${esc(f.l)}${f.req?' *':''}<input data-mk="${esc(f.l)}" data-u="${g?g.unit:(L.u||'in')}" inputmode="numeric" pattern="[0-9]*" maxlength="3" enterkeyhint="next" placeholder="##" value="${esc(mkClean(String((L.m||{})[f.l]||''),(g?g.unit:(L.u||'in'))==='cm'?3:2))}" autocomplete="off"></label>`).join('')}</div>
  <label style="margin-top:10px">Special notes / styling (optional)<input data-lm="t" value="${esc(L.t)}" placeholder="Double cuff, pencil bottom\u2026"></label>
  ${db.tailors.length?`<label style="margin-top:10px">Assign to tailor<select data-lm="tl"><option value="">\u2014 Unassigned \u2014</option>${db.tailors.map(x=>`<option value="${x.id}"${x.id===L.tl?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}
  <div class="g" style="margin-top:10px"><label>Price per piece (\u20B9)<input id="l_r" data-lm="r" type="number" inputmode="decimal" value="${L.r||''}"></label>${gst?`<label>GST %<select data-lm="g">${sel(L.g,GR)}</select></label>`:''}</div>
@@ -116,7 +140,10 @@ const lineCommit=()=>{
  if(!L.i){toast('Choose a garment',1);return null}
  if(!(L.q>0)){toast('Qty must be above 0',1);return null}
  if(L.fm==='S'&&(!L.fid||!(L.fl>0))){toast('Choose the shop fabric and its length in metres',1);return null}
+ {const cm=(g?g.unit:(L.u||'in'))==='cm';L.m=L.m||{};Object.keys(L.m).forEach(k=>{const v=mkClean(String(L.m[k]||''),cm?3:2);if(v)L.m[k]=v;else delete L.m[k]})}
  if(g){const miss=g.fields.find(f=>f.req&&!String((L.m||{})[f.l]||'').trim());if(miss){toast('Enter '+miss.l,1);return null}}
+ const mxd=(g?g.unit:(L.u||'in'))==='cm'?3:2,bad=Object.entries(L.m||{}).find(([k,v])=>String(v).trim()&&!new RegExp('^\\d{1,'+mxd+'}$').test(String(v).trim()));
+ if(bad){toast(bad[0]+': whole number, up to '+mxd+' digits (no decimal)',1);return null}
  L.m=Object.fromEntries(Object.entries(L.m||{}).map(([k,v])=>[k,String(v).trim()]).filter(x=>x[1]));
  L.t=String(L.t||'').trim();['eid','dept','des'].forEach(k=>L[k]=String(L[k]||'').trim());L.fd=String(L.fd||'').trim();L.u=g?g.unit:(L.u||'in');L.f=fabLabel(L);
  delete L.ra;
@@ -134,7 +161,7 @@ A.lineGarment=id=>{
 };
 A.lineFm=k=>{const L=LM.L;L.fm=k;if(k!=='S'){L.fid='';L.fl=0}lineAuto();lineDraw()};
 A.lineFab=v=>{LM.L.fid=v;lineAuto();lineDraw()};
-A.linePreset=s=>{const L=LM.L,g=gOf(L);if(g&&g.sizes&&g.sizes[s]){L.m=Object.assign({},L.m,g.sizes[s]);L.sz=s}lineDraw()};
+A.linePreset=s=>{const L=LM.L,g=gOf(L);if(g&&g.sizes&&g.sizes[s]){L.m=Object.assign({},L.m,Object.fromEntries(Object.entries(g.sizes[s]).map(([k,v])=>[k,String(Math.round(parseFloat(v))||'')])));L.sz=s}lineDraw()};
 A.qtyDec=()=>{const L=LM.L;L.q=Math.max(1,(+L.q||1)-1);$('#l_q').value=L.q};
 A.qtyInc=()=>{const L=LM.L;L.q=(+L.q||0)+1;$('#l_q').value=L.q};
 A.lineSave=()=>{if(lineCommit()){closeM();drawItems()}};
