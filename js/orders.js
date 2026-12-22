@@ -289,7 +289,7 @@ A.tlDel=id=>{
 const autoStage=d=>{
  const S=STAGES[d.type],ls=d.mlines||[],up=s=>{if(S.indexOf(d.stage)<S.indexOf(s))d.stage=s};
  if(!ls.length)return;
- if(ls.every(l=>l.sti))up(d.type==='UO'?'Ready':'Completed');
+ if(ls.every(l=>l.sti))up('Packing');
  else if(ls.some(l=>l.sti))up('In Stitching');
  else if(ls.some(l=>l.cut))up('Cutting');
 };

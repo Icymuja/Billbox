@@ -7,7 +7,7 @@ const modal=h=>{const m=$('#modal'),old=$('.mb',m),st=old?old.scrollTop:0;m.inne
 const closeM=()=>$('#modal').classList.remove('on');
 const go=h=>{location.hash=h};
 const partyLabel=c=>(c.company||c.name)+(c.company&&c.name?' ('+c.name+')':'');
-const rowsHtml=a=>a.map(d=>{const s=stOf(d);return `<div class="li" data-act="view" data-id="${d.id}"><div><b>${esc(d.no)}</b><div>${esc(d.cu.company||d.cu.name)}</div><small>${fd(d.date)}${d.type!=='INV'?' \u00B7 '+TYPES[d.type].n:''}${isOrd(d.type)?' \u00B7 '+pcs(d)+' pcs'+(d.due?' \u00B7 due '+fd(d.due):''):''}</small></div><div class="r"><b>\u20B9${n2(total(d))}</b><br>${isOrd(d.type)&&d.pri&&d.pri!=='N'?`<span class="badge pri${d.pri}">${PRI[d.pri]}</span> `:''}<span class="badge ${s}">${s}</span></div></div>`}).join('')||'<p class="mut">Nothing here yet</p>';
+const rowsHtml=a=>a.map(d=>{const s=stOf(d);return `<div class="li" data-act="view" data-id="${d.id}"><div><b>${esc(d.no)}</b><div>${esc(d.cu.company||d.cu.name)}</div><small>${fd(d.date)}${d.type!=='INV'?' \u00B7 '+TYPES[d.type].n:''}${isOrd(d.type)?' \u00B7 '+pcs(d)+' pcs'+(d.due?' \u00B7 due '+fd(d.due):''):''}</small>${typeof TR!=='undefined'?TR.row(d):''}</div><div class="r"><b>\u20B9${n2(total(d))}</b><br>${isOrd(d.type)&&d.pri&&d.pri!=='N'?`<span class="badge pri${d.pri}">${PRI[d.pri]}</span> `:''}<span class="badge ${s}">${s}</span>${typeof TR!=='undefined'&&isOrd(d.type)?'<br>'+TR.callBtn(d):''}</div></div>`}).join('')||'<p class="mut">Nothing here yet</p>';
 const resize=(file,max,cb)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/im.width),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/png'))};im.src=r.result};r.readAsDataURL(file)};
 const fit=()=>{const p=$('.paper'),d=p&&$('.doc',p);if(!d)return;const s=Math.min(1,p.clientWidth/794);d.style.transformOrigin='0 0';d.style.transform=s<1?`scale(${s})`:'';p.style.height=(d.offsetHeight*s)+'px'};
 
@@ -156,6 +156,7 @@ R.view=id=>{
  </div>
  ${f.tot>0&&f.done>0&&t!=='DN'?`<div class="card"><div class="row" style="margin:0"><b>Delivered</b><span>${f.done} of ${f.tot}</span></div><div class="pbar"><i style="width:${Math.round(f.done/f.tot*100)}%"></i></div></div>`:''}
  ${payCard(d)}
+ ${od&&v&&typeof TR!=='undefined'?TR.card(d):''}
  ${od&&v?`<div class="card"><div class="row" style="margin:0"><b>Work progress</b><select data-chg="setStage" data-id="${id}" style="width:auto">${sel(d.stage,STAGES[t].map(x=>[x,x]))}</select></div>${d.trial?`<small>Trial date ${fd(d.trial)}</small>`:''}</div>`:''}
  <details class="more"><summary>More options</summary>
   <div class="bar"><button class="b" data-act="savePdf" data-id="${id}">Download PDF</button><button class="b" data-act="print" data-id="${id}">Print</button><button class="b" data-act="share" data-id="${id}">Share as text</button></div>

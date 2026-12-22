@@ -4,7 +4,7 @@
    Load order: core, docs, views, orders, reports, app
    Upgrade path: bump VER, add MIG[oldVer]=db=>{...}; bump the cache name in sw.js.
    ===================================================================== */
-const KEY='invapp_db',VER=6,APPV='3.16.0';
+const KEY='invapp_db',VER=6,APPV='3.17.0';
 const $=(s,r=document)=>r.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -40,7 +40,7 @@ const MODES=['Cash','UPI','Bank transfer','Cheque','Card'].map(x=>[x,x]);
 const GR=[0,5,12,18,28].map(x=>[x,x]);
 const PRI={N:'Normal',U:'Urgent',E:'Express'};
 /* workflow stages (separate from document status Open/Delivered/Invoiced/Void) */
-const STAGES={OD:['Received','Cutting','In Stitching','Trial Ready','Completed','Delivered'],UO:['Measuring','Cutting','In Stitching','Quality Check','Ready','Delivered']};
+const STAGES={OD:['Received','Cutting','In Stitching','Trial Ready','Packing','Completed','Delivered'],UO:['Measuring','Cutting','In Stitching','Quality Check','Packing','Ready','Delivered']};
 
 /* ---------- Default garment catalogue (editable in the app) ---------- */
 const tbl=(labels,rows)=>Object.fromEntries(Object.entries(rows).map(([s,v])=>[s,Object.fromEntries(labels.map((l,i)=>[l,String(v[i])]))]));

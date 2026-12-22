@@ -92,6 +92,7 @@ function render(){
  }
  const p=R[p0]?p0:'dash';
  const tab=tabOf(p,a);
+ if(render.last!==location.hash){render.last=location.hash;app.classList.remove('anim');void app.offsetWidth;app.classList.add('anim');clearTimeout(render.tm);render.tm=setTimeout(()=>app.classList.remove('anim'),700)}
  document.querySelectorAll('#nav a').forEach(x=>x.classList.toggle('on',x.dataset.t===tab));
  R[p](a);scrollTo(0,0);
 }

@@ -173,9 +173,11 @@ const ohOk=(d,st,ty,q)=>{
  const open=d.status==='Open';
  if(st==='open'&&!open)return false;
  if(st==='soon'&&!(open&&d.due&&d.due<=dstr(7)))return false;
- if(st==='ready'&&!(open&&READY.includes(d.stage)))return false;
+ if(st==='late'&&!(open&&d.due&&d.due<today()))return false;
+ if(st==='pack'&&!(open&&d.stage==='Packing'))return false;
+ if(st==='ready'&&!(open&&['Completed','Ready','Trial Ready'].includes(d.stage)))return false;
  if(st==='done'&&open)return false;
- if(q&&!(d.no+' '+(d.cu.company||'')+' '+(d.cu.name||'')+' '+(d.cu.phone||'')+' '+(d.branch||'')).toLowerCase().includes(q))return false;
+ if(q&&!(d.no+' '+(d.cu.company||'')+' '+(d.cu.name||'')+' '+(d.cu.phone||'')+' '+(d.branch||'')+' '+(d.stage||'')).toLowerCase().includes(q))return false;
  return true;
 };
 const ohFill=()=>{
@@ -188,9 +190,10 @@ R.orders=()=>{
  const MG=[['workshop','\uD83D\uDC77','Workshop board','Assign, cutting sheet, slips'],...(typeof labOn==='function'&&labOn()?[['assign','\uD83D\uDCCB','Assignments','Assign work, check and verify'],['tailors','\uD83E\uDDF5','Labour','People, roles and rates']]:[['tailors','\uD83E\uDDF5','Tailors','Add and manage tailors']]),['drafts/ord','\uD83D\uDCDD','Drafts',(typeof DR!=='undefined'?DR.list('ord').length:0)+' unfinished'],['garments','\uD83D\uDC54','Garment types','Rates and size charts'],['fabrics','\uD83E\uDDF6','Fabrics','Stock in metres'],['products','\uD83D\uDCE6','Items & products','Everything you can bill'],['clients','\uD83D\uDC65','Customers','Retail and bulk clients'],['set/orders','\u2699\uFE0F','Order settings','Defaults and numbering']];
  app.innerHTML=`<h2>Orders</h2>
  <div class="acts two"><div class="act c1" data-act="new" data-id="OD"><span>\u2702\uFE0F</span><div><b>Retail Order</b><small>One customer</small></div></div><div class="act c2" data-act="new" data-id="UO"><span>\uD83C\uDFE2</span><div><b>Bulk Order</b><small>Client with many staff</small></div></div></div>
- ${flRow([['open','In progress'],['soon','Due in 7 days'],['ready','Ready'],['done','Delivered'],['all','All']],OH.st,'ohSt',k=>db.docs.filter(d=>ohOk(d,k,OH.ty,'')).length)}
+ ${typeof TR!=='undefined'?TR.sum():''}
+ ${flRow([['open','In progress'],['late','Overdue'],['soon','Due in 7 days'],['pack','Packing'],['ready','Ready'],['done','Delivered'],['all','All']],OH.st,'ohSt',k=>db.docs.filter(d=>ohOk(d,k,OH.ty,'')).length)}
  ${flRow([['','All types'],['OD','Retail'],['UO','Bulk']],OH.ty,'ohTy')}
- <input id="q" class="search" placeholder="Search number, name, phone" value="${esc(OH.q)}"><div id="lst"></div>
+ <input id="q" class="search" placeholder="Search order, name, phone or status" value="${esc(OH.q)}"><div id="lst"></div>
  <h3 class="sec">Manage</h3><div class="mg">${MG.map(x=>`<div data-act="nav" data-id="${x[0]}"><span>${x[1]}</span><div><b>${x[2]}</b><small>${x[3]}</small></div></div>`).join('')}</div>`;
  $('#q').oninput=e=>{OH.q=e.target.value;ohFill()};ohFill();
 };
