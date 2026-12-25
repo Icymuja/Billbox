@@ -73,27 +73,23 @@ const ordEditor=()=>{
  const t=ed.type,T=TYPES[t],corp=t==='UO',isNew=!find(ed.id),cu=ed.cu||{};
  const clients=db.clients.slice().sort((a,b)=>partyLabel(a).localeCompare(partyLabel(b))).map(c=>`<option value="${c.id}"${c.id===ed.clientId?' selected':''}>${esc(partyLabel(c))}</option>`).join('');
  const b=brSel();
- const pri=`<div class="w2"><small>Priority</small><div class="chips">${Object.entries(PRI).map(([k,v])=>`<button class="chip${ed.pri===k?' on':''}" data-act="setPri" data-id="${k}">${v}</button>`).join('')}</div></div>`;
  const cust=corp?`
   <label class="w2">Client *<select data-chg="pickClient"><option value="">Select client\u2026</option>${clients}</select></label>
   <div class="w2 bar" style="margin:0"><button class="b sm" data-act="clientNew">\u2795 New client</button>${CT.can()?'<button class="b sm" data-act="ctClient">\uD83D\uDCC7 Import from contacts</button>':''}</div>
   <div class="w2" id="cu"></div>${b?`<div class="w2">${b}</div>`:''}
-  <label>Order date<input type="date" data-f="date" value="${esc(ed.date)}"></label>
-  <label>Target delivery<input type="date" data-f="due" value="${esc(ed.due)}"></label>
-  <label class="w2">Reference<input data-f="ref" value="${esc(ed.ref)}"></label>`:`
+  `:`
   <label class="w2">Saved customer (optional)<select data-chg="pickClient"><option value="">\u2014 New / walk-in \u2014</option>${clients}</select></label>
   ${CT.can()?'<div class="w2"><button class="b sm" data-act="ctOrder">\uD83D\uDCC7 Import from phone contacts</button></div>':''}
   <label class="w2">Customer name *<input data-cf="name" value="${esc(cu.name)}" autocomplete="off" placeholder="Enter customer name\u2026"></label>
   <label>Mobile<input type="tel" data-cf="phone" value="${esc(cu.phone)}" placeholder="optional"></label>
-  <label>Target delivery<input type="date" data-f="due" value="${esc(ed.due)}"></label>
-  <label>Order date<input type="date" data-f="date" value="${esc(ed.date)}"></label>
   ${b?`<div class="w2">${b}</div>`:''}`;
  app.innerHTML=`<h2>${isNew?'New':'Edit'} ${T.n}</h2>
- <div class="card"><div class="row"><h3>1 \u00B7 ${corp?'Client':'Customer'}</h3><small style="display:inline">${isNew?esc(fmtNo(t))+' (auto)':esc(ed.no)}</small></div><div class="g">${cust}${pri}<label>Trial date (optional)<input type="date" data-f="trial" value="${esc(ed.trial)}"></label>${paySum(ed)>0&&find(ed.id)?`<label>Received so far (\u20B9)<input value="${n2(paySum(ed))}" disabled><small>Add more from the order page: Receive money</small></label>`:`<label>Advance received (\u20B9)<input type="number" inputmode="decimal" data-f="adv" value="${ed.adv||''}"></label><label>Advance paid by<select data-f="advM">${sel(ed.advM||'Cash',MODES)}</select></label>`}</div></div>
- <div class="card"><div class="row"><h3>2 \u00B7 ${corp?'People & garments':'Garments & measurements'}</h3><button class="b sm pri" data-act="lineNew">${corp?'+ Add person':'+ Add garment'}</button></div>${corp&&typeof VO!=='undefined'&&VO.can()?'<div class="bar" style="margin:0 0 8px"><button class="b sm" data-act="voStart">\uD83C\uDFA4 Voice entry (testing)</button></div>':''}<div id="its"></div><div id="tot" class="tot"></div></div>
+ <div class="card"><div class="row"><small>${T.n} no. \u00B7 ${isNew?'given when you save':esc(ed.no)}</small></div><div class="g">${cust}</div></div>
+ <div class="card"><div class="row"><h3>${corp?'People & garments':'Garments & measurements'}</h3><button class="b sm pri" data-act="lineNew">${corp?'+ Add person':'+ Add garment'}</button></div>${corp&&typeof VO!=='undefined'&&VO.can()?'<div class="bar" style="margin:0 0 8px"><button class="b sm" data-act="voStart">\uD83C\uDFA4 Voice entry (testing)</button></div>':''}<div id="its"></div><div id="tot" class="tot"></div></div>
  <div class="card"><div class="g"><label>Tax<select data-f="tax">${sel(ed.tax,[['CS','GST: CGST + SGST'],['I','GST: IGST'],['N','No GST (makes a non-GST bill)']])}</select></label>${ed.gm==='O'&&ed.tax!=='N'?`<label>GST % (whole order)<select data-f="gr">${sel(+ed.gr||0,GR)}</select></label>`:''}<label>Design<select data-f="tpl">${sel(ed.tpl,TPL)}</select></label></div></div>
  ${notesCard()}
  ${!corp&&!ed.clientId?`<label class="chk"><input type="checkbox" data-f="keep"${ed.keep?' checked':''}> Save this customer for next time</label>`:''}
+ <div class="card"><div class="g"><label>Order date<input type="date" data-f="date" value="${esc(ed.date)}"></label><label>Target delivery<input type="date" data-f="due" value="${esc(ed.due)}"></label>${paySum(ed)>0&&find(ed.id)?`<label class="w2">Received so far (\u20B9)<input value="${n2(paySum(ed))}" disabled><small>Add more from the order page: Receive money</small></label>`:`<label>Advance received (\u20B9)<input type="number" inputmode="decimal" data-f="adv" value="${ed.adv||''}"></label><label>Advance paid by<select data-f="advM">${sel(ed.advM||'Cash',MODES)}</select></label>`}</div></div>
  <div class="bar"><button class="b pri" data-act="saveDoc">Save order</button><button class="b" data-act="list" data-id="${t}">Cancel</button></div>`;
  showCu();drawItems();
 };
@@ -108,14 +104,14 @@ const lineCards=()=>{
  L.forEach((l,i)=>{const k=pKey(l.n);if(!(k in ix)){ix[k]=g.length;g.push({k,n:l.n||'(no name)',rows:[]})}g[ix[k]].rows.push(i)});
  return g.map((p,gi)=>{
   const pc=p.rows.reduce((s,i)=>s+(+L[i].q||0),0),amt=p.rows.reduce((s,i)=>s+L[i].q*L[i].r,0);
-  return `<div class="card pg"><div class="row" style="margin:0"><b>${gi+1}. ${esc(p.n)}</b><small>${p.rows.length} garment${p.rows.length>1?'s':''} \u00B7 ${pc} pcs \u00B7 \u20B9${n2(amt)}</small></div>${p.rows.map(i=>lineRow(L[i],i,true)).join('')}<div class="bar" style="margin-top:6px"><button class="b sm" data-act="lineAddFor" data-id="${p.rows[0]}">+ Garment for ${esc(p.n)}</button></div></div>`;
+  return `<div class="card pg"><div class="row" style="margin:0"><b>${gi+1}. ${esc(p.n)}${(L[p.rows[0]]||{}).ph?' <small style="display:inline">\uD83D\uDCDE '+esc(L[p.rows[0]].ph)+'</small>':''}</b><small>${p.rows.length} garment${p.rows.length>1?'s':''} \u00B7 ${pc} pcs \u00B7 \u20B9${n2(amt)}</small></div>${p.rows.map(i=>lineRow(L[i],i,true)).join('')}<div class="bar" style="margin-top:6px"><button class="b sm" data-act="lineAddFor" data-id="${p.rows[0]}">+ Garment for ${esc(p.n)}</button></div></div>`;
  }).join('');
 };
-A.lineAddFor=i=>{const l=ed.mlines[+i];if(l)lineModal(-1,{n:l.n},false)};
+A.lineAddFor=i=>{const l=ed.mlines[+i];if(l)lineModal(-1,{n:l.n,ph:l.ph},false)};
 
 /* ---------- Garment / person line editor (modal) ---------- */
 let LM=null; /* {i: index or -1, L: draft line, custom: free-text garment} */
-const newLine=pre=>Object.assign({n:'',gid:'',i:'',u:'in',q:1,fm:'N',fid:'',fl:0,fd:'',f:'',r:0,g:18,m:{},t:'',sz:'',ra:1,tl:'',eid:'',dept:'',des:'',cut:0,sti:0},pre||{});
+const newLine=pre=>Object.assign({n:'',gid:'',i:'',u:'in',q:1,fm:'N',fid:'',fl:0,fd:'',f:'',r:0,g:18,m:{},t:'',sz:'',ra:1,tl:'',eid:'',dept:'',des:'',ph:'',cut:0,sti:0},pre||{});
 const lineModal=(i,pre,custom)=>{
  const L=i>=0?clone(ed.mlines[i]):newLine(pre);
  if(i>=0){if(!L.fm){L.fm='N';L.fd=L.fd||L.f||''}L.ra=0;L.m=L.m||{}}
@@ -134,7 +130,7 @@ const lineDraw=()=>{
  const L=LM.L,corp=ed.type==='UO',g=gOf(L),flds=g?g.fields:mf().map(l=>({l,req:0})),gst=ed.tax!=='N'&&ed.gm!=='O';
  const fab=db.fabrics.find(f=>f.id===L.fid),need=(+L.fl||0)*(+L.q||0);
  modal(`<h3>${LM.i>=0?'Edit':'Add'} ${corp?'person / garment':'garment'}</h3>
- ${corp?`<label style="margin-top:10px">Name *<input data-lm="n" value="${esc(L.n)}" autocomplete="off" placeholder="Person name"></label><div class="g mg3" style="margin-top:8px"><label>Emp ID<input data-lm="eid" value="${esc(L.eid)}"></label><label>Department<input data-lm="dept" value="${esc(L.dept)}"></label><label>Designation<input data-lm="des" value="${esc(L.des)}"></label></div>`:''}
+ ${corp?`<label style="margin-top:10px">Name *<input data-lm="n" value="${esc(L.n)}" autocomplete="off" placeholder="Person name"></label><label style="margin-top:8px">Mobile (optional)<input data-lm="ph" type="tel" inputmode="tel" value="${esc(L.ph)}" placeholder="for calling when ready"></label><div class="g mg3" style="margin-top:8px"><label>Emp ID<input data-lm="eid" value="${esc(L.eid)}"></label><label>Department<input data-lm="dept" value="${esc(L.dept)}"></label><label>Designation<input data-lm="des" value="${esc(L.des)}"></label></div>`:''}
  <div class="row" style="margin-top:12px"><h3>Garment</h3><div class="qty"><span class="mut">Qty</span><button class="b sm" data-act="qtyDec">\u2212</button><input id="l_q" data-lm="q" type="number" inputmode="decimal" value="${L.q}"><button class="b sm" data-act="qtyInc">+</button></div></div>
  <div class="chips">${gList().map(x=>`<button class="chip${x.id===L.gid?' on':''}" data-act="lineGarment" data-id="${x.id}">${esc(x.name)}</button>`).join('')}<button class="chip${LM.custom&&!g?' on':''}" data-act="lineGarment" data-id="">Other</button><button class="chip" style="border-style:dashed;color:var(--p)" data-act="lineNewGar">+ New garment type</button></div>
  ${!g&&LM.custom?`<label>Garment name *<input data-lm="i" value="${esc(L.i)}" placeholder="e.g. Safari suit"></label>`:''}
@@ -164,7 +160,7 @@ const lineCommit=()=>{
  const mxd=(g?g.unit:(L.u||'in'))==='cm'?3:2,bad=Object.entries(L.m||{}).find(([k,v])=>String(v).trim()&&!new RegExp('^\\d{1,'+mxd+'}(\\.\\d{1,2})?$').test(String(v).trim()));
  if(bad){toast(bad[0]+': up to '+mxd+' digits, decimals up to 2 places (e.g. 22.75)',1);return null}
  L.m=Object.fromEntries(Object.entries(L.m||{}).map(([k,v])=>[k,String(v).trim()]).filter(x=>x[1]));
- L.t=String(L.t||'').trim();['eid','dept','des'].forEach(k=>L[k]=String(L[k]||'').trim());L.fd=String(L.fd||'').trim();L.u=g?g.unit:(L.u||'in');L.f=fabLabel(L);
+ L.t=String(L.t||'').trim();['eid','dept','des'].forEach(k=>L[k]=String(L[k]||'').trim());L.ph=String(L.ph||'').replace(/[^\d+ ]/g,'').trim();L.fd=String(L.fd||'').trim();L.u=g?g.unit:(L.u||'in');L.f=fabLabel(L);
  delete L.ra;
  if(LM.i>=0)ed.mlines[LM.i]=L;else ed.mlines.push(L);
  return L;
@@ -196,7 +192,7 @@ A.qtyInc=()=>{const L=LM.L;L.q=(+L.q||0)+1;$('#l_q').value=L.q};
 A.lineSave=()=>{if(lineCommit()){closeM();drawItems()}};
 A.lineSame=()=>{
  const L=lineCommit();if(!L)return;
- drawItems();lineModal(-1,{n:L.n},false);toast('Added - choose the next garment for '+L.n);
+ drawItems();lineModal(-1,{n:L.n,ph:L.ph},false);toast('Added - choose the next garment for '+L.n);
 };
 A.lineNext=()=>{
  const L=lineCommit();if(!L)return;

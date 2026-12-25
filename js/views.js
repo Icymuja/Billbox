@@ -44,15 +44,12 @@ const taxOpts=()=>ed.type==='INV'&&ed.tax!=='N'?[['CS','GST: CGST + SGST'],['I',
 const editor=()=>{
  if(isOrd(ed.type))return ordEditor();
  const t=ed.type,T=TYPES[t],isNew=!find(ed.id);
- const party=`<div class="card"><div class="row"><h3>${T.pn}</h3><button class="b sm" data-act="clientNew">+ New</button></div>
+ const party=`<div class="card"><div class="row"><small>${T.pn}</small><button class="b sm" data-act="clientNew">+ New</button></div>
   <select data-chg="pickClient"><option value="">Select ${T.pn.toLowerCase()}\u2026</option>${db.clients.slice().sort((a,b)=>partyLabel(a).localeCompare(partyLabel(b))).map(c=>`<option value="${c.id}"${c.id===ed.clientId?' selected':''}>${esc(partyLabel(c))}</option>`).join('')}</select><div id="cu"></div>${brSel()}</div>`;
  const head=`<div class="card"><div class="g">
   <label>${T.n} no.<input disabled value="${isNew?'Given when you save':esc(ed.no)}"></label>
-  <label>Date<input type="date" data-f="date" value="${esc(ed.date)}"></label>
-  ${T.due?`<label>${T.due}<input type="date" data-f="due" value="${esc(ed.due)}"></label>`:''}
   ${T.tax?`<label>Tax<select data-f="tax">${sel(ed.tax,taxOpts())}</select></label>`:''}${T.tax&&ed.gm==='O'&&ed.tax!=='N'?`<label>GST % (whole bill)<select data-f="gr">${sel(+ed.gr||0,GR)}</select></label>`:''}
-  <label>Design<select data-f="tpl">${sel(ed.tpl,TPL)}</select></label>
-  ${t!=='RC'?`<label>Reference<input data-f="ref" value="${esc(ed.ref)}"></label>`:''}</div></div>`;
+  <label>Design<select data-f="tpl">${sel(ed.tpl,TPL)}</select></label></div></div>`;
  let mid;
  if(t==='RC'){
   mid=`<div class="card"><div class="g">
@@ -64,7 +61,7 @@ const editor=()=>{
   mid=`<div class="card"><div class="row"><h3>Items</h3><button class="b sm pri" data-act="itemNew">+ Add item</button></div><div id="its"></div><div id="tot" class="tot"></div></div>
   ${notesCard()}`;
  }
- app.innerHTML=`<h2>${isNew?'New':'Edit'} ${T.n}</h2>${head}${party}${mid}<div class="bar"><button class="b pri" data-act="saveDoc">Save</button><button class="b" data-act="list" data-id="${t}">Cancel</button></div>`;
+ app.innerHTML=`<h2>${isNew?'New':'Edit'} ${T.n}</h2>${head}${party}${mid}<div class="card"><div class="g"><label>Date<input type="date" data-f="date" value="${esc(ed.date)}"></label>${T.due?`<label>${T.due}<input type="date" data-f="due" value="${esc(ed.due)}"></label>`:''}</div></div><div class="bar"><button class="b pri" data-act="saveDoc">Save</button><button class="b" data-act="list" data-id="${t}">Cancel</button></div>`;
  showCu();drawItems();
 };
 const notesCard=()=>{const t=ed.type,T=TYPES[t];return `<div class="card"><div class="g">
@@ -199,7 +196,7 @@ const ordHead=d=>{
 };
 const ordView=d=>{
  const id=d.id,s=stOf(d),v=s!=='Void',t=d.type,corp=t==='UO',ls=d.mlines||[];
- const body=corp?(()=>{const P=pplOf(d);return `${P.length>6?'<input id="pq" class="search" placeholder="Search name">':''}<h3 class="sec">${P.length} people \u00B7 ${pcs(d)} pieces</h3><div id="pl">${P.map((p,gi)=>{const L=p.ix.map(i=>ls[i]),dn=L.filter(lnDone).length,x=L[0];return `<div class="prs" data-act="person" data-id="${id}~${gi}" data-s="${esc((p.name+' '+L.map(l=>l.i).join(' ')).toLowerCase())}"><div><b>${esc(p.name)}</b><small>${L.map(l=>esc(l.i)+(l.q>1?' \u00D7'+l.q:'')).join(', ')}${[x.eid,x.dept].filter(Boolean).length?' \u00B7 '+[x.eid,x.dept].filter(Boolean).map(esc).join(' \u00B7 '):''}</small></div><div class="${dn===L.length?'okt':'pdt'}">${dn===L.length?'\u2713 ':''}${dn}/${L.length} measured \u203A</div></div>`}).join('')||'<p class="mut">No people added yet</p>'}</div>`})()
+ const body=corp?(()=>{const P=pplOf(d);return `${P.length>6?'<input id="pq" class="search" placeholder="Search name">':''}<h3 class="sec">${P.length} people \u00B7 ${pcs(d)} pieces</h3><div id="pl">${P.map((p,gi)=>{const L=p.ix.map(i=>ls[i]),dn=L.filter(lnDone).length,x=L[0];return `<div class="prs" data-act="person" data-id="${id}~${gi}" data-s="${esc((p.name+' '+L.map(l=>l.i).join(' ')).toLowerCase())}"><div><b>${esc(p.name)}</b><small>${L.map(l=>esc(l.i)+(l.q>1?' \u00D7'+l.q:'')).join(', ')}${[x.eid,x.dept].filter(Boolean).length?' \u00B7 '+[x.eid,x.dept].filter(Boolean).map(esc).join(' \u00B7 '):''}</small></div><div style="text-align:right">${(()=>{const ph=String(x.ph||'').replace(/[^\d+]/g,'');return ph&&TR.owner()?`<button class="b sm call" data-act="callTo" data-id="${ph}">\uD83D\uDCDE Call</button>`:''})()}<div class="${dn===L.length?'okt':'pdt'}">${dn===L.length?'\u2713 ':''}${dn}/${L.length} measured \u203A</div></div></div>`}).join('')||'<p class="mut">No people added yet</p>'}</div>`})()
   :`<h3 class="sec">${ls.length} garment${ls.length===1?'':'s'}</h3>${ls.map((l,i)=>msCard(d,i,ls.length>1?(i+1)+'/'+ls.length:'')).join('')||'<p class="mut">No garments</p>'}`;
  app.innerHTML=`<div class="vh"><button class="b sm" data-act="ordBack" data-id="${t}">\u2190 ${corp?'Bulk':'Retail'} orders</button><div class="vt"><b>${esc(d.no)}</b><span class="badge ${s}">${s}</span></div></div>
  ${ordHead(d)}
@@ -216,7 +213,7 @@ R.person=a=>{
  if(!P)return go(d?'#/view/'+id:'#/orders');
  const all=pplOf(d),x=d.mlines[P.ix[0]]||{},g0=+g;
  app.innerHTML=`<div class="vh"><button class="b sm" data-act="view" data-id="${id}">\u2190 ${esc(d.no)}</button><div class="vt"><b>${esc(P.name)}</b><small style="display:inline">${g0+1} of ${all.length}</small></div></div>
- <div class="card"><b>${esc(d.cu.company||d.cu.name||'')}</b><small>${[d.branch,x.eid,x.dept,x.des,d.due?'Due '+fd(d.due):''].filter(Boolean).map(esc).join(' \u00B7 ')}</small></div>
+ <div class="card"><div class="row" style="margin:0"><b>${esc(d.cu.company||d.cu.name||'')}</b>${(()=>{const ph=String(x.ph||'').replace(/[^\d+]/g,'');return ph&&TR.owner()?`<button class="b sm call" data-act="callTo" data-id="${ph}">\uD83D\uDCDE Call ${esc(x.ph)}</button>`:''})()}</div><small>${[d.branch,x.eid,x.dept,x.des,d.due?'Due '+fd(d.due):''].filter(Boolean).map(esc).join(' \u00B7 ')}</small></div>
  ${P.ix.map((i,k)=>msCard(d,i,P.ix.length>1?(k+1)+'/'+P.ix.length:'')).join('')}
  ${actBar(id,id+'~'+g)}
  <div class="bar">${g0>0?`<button class="b" data-act="person" data-id="${id}~${g0-1}">\u2039 ${esc(all[g0-1].name)}</button>`:''}${g0<all.length-1?`<button class="b" data-act="person" data-id="${id}~${g0+1}">${esc(all[g0+1].name)} \u203A</button>`:''}</div>`;

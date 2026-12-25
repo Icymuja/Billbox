@@ -4,7 +4,7 @@
    Load order: core, docs, views, orders, reports, app
    Upgrade path: bump VER, add MIG[oldVer]=db=>{...}; bump the cache name in sw.js.
    ===================================================================== */
-const KEY='invapp_db',VER=7,APPV='3.22.1';
+const KEY='invapp_db',VER=7,APPV='3.22.2';
 const $=(s,r=document)=>r.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
 const clone=o=>JSON.parse(JSON.stringify(o));
