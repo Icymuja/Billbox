@@ -291,6 +291,8 @@ R.set=a=>{
   <div class="card"><h3>Look and tax</h3><div class="g" style="margin-top:10px">
   <label>Default design<select id="s_tpl">${sel(b.defTpl||'1',TPL)}</select></label>
   <label>Accent colour<input id="s_ac" type="color" value="${esc(b.accent||'#4f46e5')}"></label>
+  <label>GST applies<select id="s_gm">${sel(b.gstMode==='order'?'order':'item',[['item','Per item / product'],['order','Whole bill (one rate)']])}</select></label>
+  <label>Whole-bill GST %<select id="s_ga">${sel(b.gstAll!=null&&b.gstAll!==''?b.gstAll:5,GR)}</select></label>
   <label class="w2">Default tax<select id="s_tax">${sel(b.defTax||'CS',[['CS','GST: CGST + SGST'],['N','No GST']])}</select></label>
   <label>Payment due after (days)<input id="s_due" type="number" inputmode="numeric" value="${b.dueDays||''}" placeholder="e.g. 15"></label>
   <label class="w2">Payment instructions (bank / UPI)<textarea id="s_pay" rows="4">${esc(payOf(b))}</textarea></label></div></div>
@@ -302,6 +304,8 @@ R.set=a=>{
   <label>Delivery in (days)<input id="s_dd" type="number" inputmode="numeric" value="${b.delDays||''}" placeholder="e.g. 7"></label>
   <label>Priority<select id="s_pri">${sel(b.defPri||'N',Object.entries(PRI))}</select></label>
   <label>Low fabric alert (metres)<input id="s_ls" type="number" inputmode="decimal" value="${b.lowStock||5}"></label>
+  <label>GST applies<select id="s_gm">${sel(b.gstMode==='order'?'order':'item',[['item','Per item / product'],['order','Whole bill or order (one rate)']])}</select></label>
+  <label>Whole-order GST %<select id="s_ga">${sel(b.gstAll!=null&&b.gstAll!==''?b.gstAll:5,GR)}</select></label>
   <label>GST on stitching %<select id="s_gs">${sel(b.gstStitch!=null&&b.gstStitch!==''?b.gstStitch:5,GR)}</select></label>
   <label>GST on fabric %<select id="s_gf">${sel(b.gstFabric!=null&&b.gstFabric!==''?b.gstFabric:5,GR)}</select></label>
   <label class="w2">Fallback measurement fields for custom garments (comma separated)<textarea id="s_mf" rows="2">${esc(b.mfields)}</textarea></label></div></div>
@@ -336,7 +340,7 @@ const numCloud=async ns=>{
 A.setInvoice=async()=>{
  const ns=numSave(INVK);if(!ns)return;
  if(!await numCloud(ns))return;
- db.biz={...db.biz,defTpl:$('#s_tpl').value,accent:$('#s_ac').value,defTax:$('#s_tax').value,dueDays:+$('#s_due').value||0,pay:$('#s_pay').value.trim()};
+ db.biz={...db.biz,defTpl:$('#s_tpl').value,accent:$('#s_ac').value,defTax:$('#s_tax').value,gstMode:$('#s_gm').value,gstAll:+$('#s_ga').value,dueDays:+$('#s_due').value||0,pay:$('#s_pay').value.trim()};
  ['bank','acc','ifsc','upi'].forEach(k=>delete db.biz[k]);
  db.seq=Object.assign({},db.seq,ns);
  if(save())toast('Invoice settings saved');
@@ -344,7 +348,7 @@ A.setInvoice=async()=>{
 A.setOrders=async()=>{
  const ns=numSave(ORDK);if(!ns)return;
  if(!await numCloud(ns))return;
- db.biz={...db.biz,delDays:+$('#s_dd').value||0,defPri:$('#s_pri').value,lowStock:+$('#s_ls').value||5,gstStitch:+$('#s_gs').value,gstFabric:+$('#s_gf').value,mfields:$('#s_mf').value.trim()||MF};
+ db.biz={...db.biz,delDays:+$('#s_dd').value||0,defPri:$('#s_pri').value,lowStock:+$('#s_ls').value||5,gstStitch:+$('#s_gs').value,gstMode:$('#s_gm').value,gstAll:+$('#s_ga').value,gstFabric:+$('#s_gf').value,mfields:$('#s_mf').value.trim()||MF};
  db.seq=Object.assign({},db.seq,ns);
  if(save())toast('Order settings saved');
 };

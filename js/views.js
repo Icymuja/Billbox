@@ -23,7 +23,7 @@ R.list=t=>{
 let ed=null;
 const blank=t=>{
  const T=TYPES[t],dt=db.biz.defTax||'CS';
- return{id:uid(),type:t,date:today(),due:dueDef(t),clientId:'',cu:{},branch:'',rel:'',pri:isOrd(t)?(db.biz.defPri||'N'):'N',stage:isOrd(t)?STAGES[t][0]:'',trial:'',adv:0,keep:true,mlines:[],fu:{},tax:T.tax?(t==='INV'&&dt==='N'?'CS':dt):'N',tpl:db.biz.defTpl||'1',ref:'',items:[],ship:0,ro:T.money&&t!=='RC'?1:0,notes:'',terms:T.items&&t!=='DN'?((db.terms.find(x=>x.def)||{}).text||''):'',status:isInv(t)?'Active':'Open',paid:0,amt:0,mode:'Cash',inv:'',invNo:'',note:'',applied:0,biz:snap()};
+ return{id:uid(),type:t,date:today(),due:dueDef(t),clientId:'',cu:{},branch:'',rel:'',pri:isOrd(t)?(db.biz.defPri||'N'):'N',stage:isOrd(t)?STAGES[t][0]:'',trial:'',adv:0,keep:true,mlines:[],fu:{},tax:T.tax?(t==='INV'&&dt==='N'?'CS':dt):'N',gm:db.biz.gstMode==='order'?'O':'I',gr:db.biz.gstMode==='order'?(db.biz.gstAll!=null&&db.biz.gstAll!==''?+db.biz.gstAll:5):0,tpl:db.biz.defTpl||'1',ref:'',items:[],ship:0,ro:T.money&&t!=='RC'?1:0,notes:'',terms:T.items&&t!=='DN'?((db.terms.find(x=>x.def)||{}).text||''):'',status:isInv(t)?'Active':'Open',paid:0,amt:0,mode:'Cash',inv:'',invNo:'',note:'',applied:0,biz:snap()};
 };
 R.new=t=>{if(!TYPES[t])return go('#/dash');ed=blank(t);editor()};
 R.edit=id=>{const d=find(id);if(!d||d.status==='Void')return go('#/dash');ed=clone(d);editor()};
@@ -47,10 +47,10 @@ const editor=()=>{
  const party=`<div class="card"><div class="row"><h3>${T.pn}</h3><button class="b sm" data-act="clientNew">+ New</button></div>
   <select data-chg="pickClient"><option value="">Select ${T.pn.toLowerCase()}\u2026</option>${db.clients.slice().sort((a,b)=>partyLabel(a).localeCompare(partyLabel(b))).map(c=>`<option value="${c.id}"${c.id===ed.clientId?' selected':''}>${esc(partyLabel(c))}</option>`).join('')}</select><div id="cu"></div>${brSel()}</div>`;
  const head=`<div class="card"><div class="g">
-  <label>${T.n} no.<input disabled value="${isNew?esc(fmtNo(t))+' (auto)':esc(ed.no)}"></label>
+  <label>${T.n} no.<input disabled value="${isNew?'Given when you save':esc(ed.no)}"></label>
   <label>Date<input type="date" data-f="date" value="${esc(ed.date)}"></label>
   ${T.due?`<label>${T.due}<input type="date" data-f="due" value="${esc(ed.due)}"></label>`:''}
-  ${T.tax?`<label>Tax<select data-f="tax">${sel(ed.tax,taxOpts())}</select></label>`:''}
+  ${T.tax?`<label>Tax<select data-f="tax">${sel(ed.tax,taxOpts())}</select></label>`:''}${T.tax&&ed.gm==='O'&&ed.tax!=='N'?`<label>GST % (whole bill)<select data-f="gr">${sel(+ed.gr||0,GR)}</select></label>`:''}
   <label>Design<select data-f="tpl">${sel(ed.tpl,TPL)}</select></label>
   ${t!=='RC'?`<label>Reference<input data-f="ref" value="${esc(ed.ref)}"></label>`:''}</div></div>`;
  let mid;
@@ -104,7 +104,7 @@ const itemModal=i=>{
  <label>HSN/SAC<input id="i_h" value="${esc(it.h)}"></label><label>Unit<input id="i_u" value="${esc(it.u)}"></label>
  <label>Qty<input id="i_q" type="number" inputmode="decimal" value="${it.q}"></label>
  ${T.money?`<label>Price (\u20B9)<input id="i_r" type="number" inputmode="decimal" value="${it.r}"></label><label>Discount %<input id="i_d" type="number" inputmode="decimal" value="${it.d}"></label>`:''}
- ${T.money&&ed.tax!=='N'?`<label>GST %<select id="i_g">${sel(it.g,GR)}</select></label>`:''}
+ ${T.money&&ed.tax!=='N'&&ed.gm!=='O'?`<label>GST %<select id="i_g">${sel(it.g,GR)}</select></label>`:''}
  ${i<0?'<label class="w2" style="flex-direction:row;align-items:center;gap:8px"><input id="i_s" type="checkbox" style="width:auto"> Save to products</label>':''}</div>
  <div class="bar" style="margin-top:12px"><button class="b pri" data-act="itemSave" data-id="${i}">Save item</button><button class="b" data-act="close">Cancel</button></div>`);
 };

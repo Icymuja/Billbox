@@ -4,7 +4,7 @@
    Load order: core, docs, views, orders, reports, app
    Upgrade path: bump VER, add MIG[oldVer]=db=>{...}; bump the cache name in sw.js.
    ===================================================================== */
-const KEY='invapp_db',VER=7,APPV='3.22.0';
+const KEY='invapp_db',VER=7,APPV='3.22.1';
 const $=(s,r=document)=>r.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -109,7 +109,7 @@ const maxSeq=t=>Math.max(0,...db.docs.filter(d=>d.type===t&&!d.draft).map(d=>d.s
 /* ---------- Calculation ---------- */
 const calc=d=>{
  let sub=0,tt=0;const br={};
- const rows=(d.items||[]).map(i=>{const b=i.q*i.r,t=b-b*i.d/100,x=d.tax==='N'?0:t*i.g/100;sub+=t;tt+=x;if(x)br[i.g]=(br[i.g]||0)+x;return{...i,taxable:t,tax:x,total:t+x}});
+ const rows=(d.items||[]).map(i=>{const gp=d.gm==='O'?(+d.gr||0):i.g,b=i.q*i.r,t=b-b*i.d/100,x=d.tax==='N'?0:t*gp/100;sub+=t;tt+=x;if(x)br[gp]=(br[gp]||0)+x;return{...i,g:gp,taxable:t,tax:x,total:t+x}});
  let g=sub+tt+(+d.ship||0),rof=0;
  if(+d.ro){rof=Math.round(g)-g;g=Math.round(g)}
  return{rows,sub,tt,br,ship:+d.ship||0,rof,g};

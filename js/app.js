@@ -29,8 +29,8 @@ document.addEventListener('input',e=>{
  if(ds.cf!==undefined&&ed){ed.cu=ed.cu||{};ed.cu[ds.cf]=t.value;return}
  const f=ds.f;if(!f||!ed)return;
  const v=t.value;
- ed[f]=t.type==='checkbox'?t.checked:(f==='ship'||f==='ro'||f==='amt'||f==='adv')?(+v||0):v;
- if(f==='tax'||f==='ship'||f==='ro')drawItems();
+ ed[f]=t.type==='checkbox'?t.checked:(f==='ship'||f==='ro'||f==='amt'||f==='adv'||f==='gr')?(+v||0):v;
+ if(f==='tax'||f==='ship'||f==='ro'||f==='gr')drawItems();
 });
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.f&&t.type==='checkbox'&&ed)ed[t.dataset.f]=t.checked});
 window.addEventListener('resize',fit);
@@ -63,8 +63,6 @@ const mkInput=t=>{
  const v=t.value=mkClean(raw,mx);
  LM.L.m[t.dataset.mk]=v;
  if(new RegExp('^\\d{0,'+mx+'}\\.\\d{2}$').test(v))mkGo(t,1);
- else if(new RegExp('^\\d{'+mx+'}$').test(v))mkT=setTimeout(()=>mkGo(t,1),550);
- else if(new RegExp('^\\d{1,'+mx+'}\\.\\d$').test(v))mkT=setTimeout(()=>mkGo(t,1),850);
 };
 /* tapping a filled field selects it so the next digits replace it (select must be synchronous, or fast typing loses a digit) */
 document.addEventListener('focusin',e=>{if(e.target.dataset&&e.target.dataset.mk!==undefined){try{e.target.select()}catch(x){}}});
@@ -110,11 +108,31 @@ window.addEventListener('hashchange',()=>{
 });
 BK.to=h=>{if(h!==curH())BK.skip=1;location.hash=h};
 BK.exit=()=>{const AP=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;if(AP&&AP.exitApp)AP.exitApp()};
+const parentOf=h=>{
+ const [p,a]=String(h).replace(/^#\//,'').split('/');
+ if(!p||p==='dash')return null;
+ if(['orders','billing','reports','settings','notif','admin','update'].includes(p))return '#/dash';
+ if(p==='person')return '#/view/'+String(a).split('~')[0];
+ if(p==='view'){const d=find(a);if(d&&d.type==='UO')OH.tab='UO';else if(d&&isOrd(d.type))OH.tab='OD';return d?(isOrd(d.type)?'#/orders':'#/billing'):'#/dash'}
+ if(p==='edit')return find(a)?'#/view/'+a:'#/dash';
+ if(p==='new'||p==='list'){if(a==='UO')OH.tab='UO';else if(a==='OD')OH.tab='OD';return isOrd(a)?'#/orders':'#/billing'}
+ if(p==='drafts')return a==='ord'?'#/orders':'#/billing';
+ if(p==='draft')return '#/orders';
+ if(p==='set')return a?'#/settings':'#/dash';
+ if(['workshop','tailors','garments','fabrics','assign'].includes(p)){OH.tab='WS';return '#/orders'}
+ if(['clients','products','terms','expenses','money'].includes(p))return '#/billing';
+ return '#/dash';
+};
 BK.back=()=>{
  const m=$('#modal');if(m&&m.classList.contains('on')){closeM();return}
  const g=$('#gate');if(g&&g.innerHTML.trim())return BK.exit();      /* sign-in screen */
- if(BK.stack.length>1){BK.stack.pop();BK.to(BK.stack[BK.stack.length-1]);return}
- if(routeOf()!=='dash'){BK.stack=['#/dash'];BK.to('#/dash');return}
+ if(typeof EM!=='undefined'&&EM.on()){
+  if(BK.stack.length>1){BK.stack.pop();BK.to(BK.stack[BK.stack.length-1]);return}
+  if(routeOf()!=='dash'){BK.stack=['#/dash'];BK.to('#/dash');return}
+ }else{
+  const par=parentOf(curH());     /* fixed screen order: detail -> list -> Home -> exit (not the history) */
+  if(par){BK.stack=[par];BK.to(par);return}
+ }
  if(Date.now()-BK.last<2200)return BK.exit();
  BK.last=Date.now();toast('Press back again to exit');
 };

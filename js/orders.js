@@ -91,7 +91,7 @@ const ordEditor=()=>{
  app.innerHTML=`<h2>${isNew?'New':'Edit'} ${T.n}</h2>
  <div class="card"><div class="row"><h3>1 \u00B7 ${corp?'Client':'Customer'}</h3><small style="display:inline">${isNew?esc(fmtNo(t))+' (auto)':esc(ed.no)}</small></div><div class="g">${cust}${pri}<label>Trial date (optional)<input type="date" data-f="trial" value="${esc(ed.trial)}"></label>${paySum(ed)>0&&find(ed.id)?`<label>Received so far (\u20B9)<input value="${n2(paySum(ed))}" disabled><small>Add more from the order page: Receive money</small></label>`:`<label>Advance received (\u20B9)<input type="number" inputmode="decimal" data-f="adv" value="${ed.adv||''}"></label><label>Advance paid by<select data-f="advM">${sel(ed.advM||'Cash',MODES)}</select></label>`}</div></div>
  <div class="card"><div class="row"><h3>2 \u00B7 ${corp?'People & garments':'Garments & measurements'}</h3><button class="b sm pri" data-act="lineNew">${corp?'+ Add person':'+ Add garment'}</button></div>${corp&&typeof VO!=='undefined'&&VO.can()?'<div class="bar" style="margin:0 0 8px"><button class="b sm" data-act="voStart">\uD83C\uDFA4 Voice entry (testing)</button></div>':''}<div id="its"></div><div id="tot" class="tot"></div></div>
- <div class="card"><div class="g"><label>Tax<select data-f="tax">${sel(ed.tax,[['CS','GST: CGST + SGST'],['I','GST: IGST'],['N','No GST (makes a non-GST bill)']])}</select></label><label>Design<select data-f="tpl">${sel(ed.tpl,TPL)}</select></label></div></div>
+ <div class="card"><div class="g"><label>Tax<select data-f="tax">${sel(ed.tax,[['CS','GST: CGST + SGST'],['I','GST: IGST'],['N','No GST (makes a non-GST bill)']])}</select></label>${ed.gm==='O'&&ed.tax!=='N'?`<label>GST % (whole order)<select data-f="gr">${sel(+ed.gr||0,GR)}</select></label>`:''}<label>Design<select data-f="tpl">${sel(ed.tpl,TPL)}</select></label></div></div>
  ${notesCard()}
  ${!corp&&!ed.clientId?`<label class="chk"><input type="checkbox" data-f="keep"${ed.keep?' checked':''}> Save this customer for next time</label>`:''}
  <div class="bar"><button class="b pri" data-act="saveDoc">Save order</button><button class="b" data-act="list" data-id="${t}">Cancel</button></div>`;
@@ -131,7 +131,7 @@ const lineAuto=()=>{
  const e=$('#l_r');if(e)e.value=L.r||'';
 };
 const lineDraw=()=>{
- const L=LM.L,corp=ed.type==='UO',g=gOf(L),flds=g?g.fields:mf().map(l=>({l,req:0})),gst=ed.tax!=='N';
+ const L=LM.L,corp=ed.type==='UO',g=gOf(L),flds=g?g.fields:mf().map(l=>({l,req:0})),gst=ed.tax!=='N'&&ed.gm!=='O';
  const fab=db.fabrics.find(f=>f.id===L.fid),need=(+L.fl||0)*(+L.q||0);
  modal(`<h3>${LM.i>=0?'Edit':'Add'} ${corp?'person / garment':'garment'}</h3>
  ${corp?`<label style="margin-top:10px">Name *<input data-lm="n" value="${esc(L.n)}" autocomplete="off" placeholder="Person name"></label><div class="g mg3" style="margin-top:8px"><label>Emp ID<input data-lm="eid" value="${esc(L.eid)}"></label><label>Department<input data-lm="dept" value="${esc(L.dept)}"></label><label>Designation<input data-lm="des" value="${esc(L.des)}"></label></div>`:''}
