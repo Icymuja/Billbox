@@ -86,7 +86,6 @@ const ordEditor=()=>{
  app.innerHTML=`<h2>${isNew?'New':'Edit'} ${T.n}</h2>
  <div class="card"><div class="row"><small>${T.n} no. \u00B7 ${isNew?'given when you save':esc(ed.no)}</small></div><div class="g">${cust}</div></div>
  <div class="card"><div class="row"><h3>${corp?'People & garments':'Garments & measurements'}</h3><button class="b sm pri" data-act="lineNew">${corp?'+ Add person':'+ Add garment'}</button></div>${corp&&typeof VO!=='undefined'&&VO.can()?'<div class="bar" style="margin:0 0 8px"><button class="b sm" data-act="voStart">\uD83C\uDFA4 Voice entry (testing)</button></div>':''}<div id="its"></div><div id="tot" class="tot"></div></div>
- <div class="card"><div class="g"><label>Tax<select data-f="tax">${sel(ed.tax,[['CS','GST: CGST + SGST'],['I','GST: IGST'],['N','No GST (makes a non-GST bill)']])}</select></label>${ed.gm==='O'&&ed.tax!=='N'?`<label>GST % (whole order)<select data-f="gr">${sel(+ed.gr||0,GR)}</select></label>`:''}<label>Design<select data-f="tpl">${sel(ed.tpl,TPL)}</select></label></div></div>
  ${notesCard()}
  ${!corp&&!ed.clientId?`<label class="chk"><input type="checkbox" data-f="keep"${ed.keep?' checked':''}> Save this customer for next time</label>`:''}
  <div class="card"><div class="g"><label>Order date<input type="date" data-f="date" value="${esc(ed.date)}"></label><label>Target delivery<input type="date" data-f="due" value="${esc(ed.due)}"></label>${paySum(ed)>0&&find(ed.id)?`<label class="w2">Received so far (\u20B9)<input value="${n2(paySum(ed))}" disabled><small>Add more from the order page: Receive money</small></label>`:`<label>Advance received (\u20B9)<input type="number" inputmode="decimal" data-f="adv" value="${ed.adv||''}"></label><label>Advance paid by<select data-f="advM">${sel(ed.advM||'Cash',MODES)}</select></label>`}</div></div>
@@ -111,7 +110,7 @@ A.lineAddFor=i=>{const l=ed.mlines[+i];if(l)lineModal(-1,{n:l.n,ph:l.ph},false)}
 
 /* ---------- Garment / person line editor (modal) ---------- */
 let LM=null; /* {i: index or -1, L: draft line, custom: free-text garment} */
-const newLine=pre=>Object.assign({n:'',gid:'',i:'',u:'in',q:1,fm:'N',fid:'',fl:0,fd:'',f:'',r:0,g:18,m:{},t:'',sz:'',ra:1,tl:'',eid:'',dept:'',des:'',ph:'',cut:0,sti:0},pre||{});
+const newLine=pre=>Object.assign({n:'',gid:'',i:'',u:'in',q:1,fm:'N',fid:'',fl:0,fd:'',f:'',r:0,g:gDef(),m:{},t:'',sz:'',ra:1,tl:'',eid:'',dept:'',des:'',ph:'',cut:0,sti:0},pre||{});
 const lineModal=(i,pre,custom)=>{
  const L=i>=0?clone(ed.mlines[i]):newLine(pre);
  if(i>=0){if(!L.fm){L.fm='N';L.fd=L.fd||L.f||''}L.ra=0;L.m=L.m||{}}

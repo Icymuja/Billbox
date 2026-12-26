@@ -23,9 +23,9 @@ R.list=t=>{
 let ed=null;
 const blank=t=>{
  const T=TYPES[t],dt=db.biz.defTax||'CS';
- return{id:uid(),type:t,date:today(),due:dueDef(t),clientId:'',cu:{},branch:'',rel:'',pri:isOrd(t)?(db.biz.defPri||'N'):'N',stage:isOrd(t)?STAGES[t][0]:'',trial:'',adv:0,keep:true,mlines:[],fu:{},tax:T.tax?(t==='INV'&&dt==='N'?'CS':dt):'N',gm:db.biz.gstMode==='order'?'O':'I',gr:db.biz.gstMode==='order'?(db.biz.gstAll!=null&&db.biz.gstAll!==''?+db.biz.gstAll:5):0,tpl:db.biz.defTpl||'1',ref:'',items:[],ship:0,ro:T.money&&t!=='RC'?1:0,notes:'',terms:T.items&&t!=='DN'?((db.terms.find(x=>x.def)||{}).text||''):'',status:isInv(t)?'Active':'Open',paid:0,amt:0,mode:'Cash',inv:'',invNo:'',note:'',applied:0,biz:snap()};
+ return{id:uid(),type:t,date:today(),due:dueDef(t),clientId:'',cu:{},branch:'',rel:'',pri:isOrd(t)?(db.biz.defPri||'N'):'N',stage:isOrd(t)?STAGES[t][0]:'',trial:'',adv:0,keep:true,mlines:[],fu:{},tax:T.tax&&gstOn()?(dt==='N'?'CS':dt):'N',gm:db.biz.gstMode==='order'?'O':'I',gr:db.biz.gstMode==='order'?(db.biz.gstAll!=null&&db.biz.gstAll!==''?+db.biz.gstAll:gDef()):0,tpl:db.biz.defTpl||'1',ref:'',items:[],ship:0,ro:T.money&&t!=='RC'?1:0,notes:'',terms:T.items&&t!=='DN'?((db.terms.find(x=>x.def)||{}).text||''):'',status:isInv(t)?'Active':'Open',paid:0,amt:0,mode:'Cash',inv:'',invNo:'',note:'',applied:0,biz:snap()};
 };
-R.new=t=>{if(!TYPES[t])return go('#/dash');ed=blank(t);editor()};
+R.new=t=>{if(t==='INV'&&!gstOn())t='NB';if(!TYPES[t])return go('#/dash');ed=blank(t);editor()};
 R.edit=id=>{const d=find(id);if(!d||d.status==='Void')return go('#/dash');ed=clone(d);editor()};
 const showCu=()=>{const c=ed.cu||{};const e=$('#cu');if(e)e.innerHTML=c.name||c.company?`<p style="margin:8px 0 0"><b>${esc(partyLabel(c))}</b><small>${esc([c.phone,c.gstin&&'GSTIN '+c.gstin,c.state].filter(Boolean).join(' \u00B7 '))}</small></p>`:''};
 const brSel=()=>{const c=db.clients.find(x=>x.id===ed.clientId),b=(c&&c.branches)||[];return b.length?`<label style="margin-top:8px">Branch<select data-chg="pickBranch"><option value="">\u2014 Select branch \u2014</option>${b.map(x=>`<option${x===ed.branch?' selected':''}>${esc(x)}</option>`).join('')}</select></label>`:''};
@@ -48,8 +48,7 @@ const editor=()=>{
   <select data-chg="pickClient"><option value="">Select ${T.pn.toLowerCase()}\u2026</option>${db.clients.slice().sort((a,b)=>partyLabel(a).localeCompare(partyLabel(b))).map(c=>`<option value="${c.id}"${c.id===ed.clientId?' selected':''}>${esc(partyLabel(c))}</option>`).join('')}</select><div id="cu"></div>${brSel()}</div>`;
  const head=`<div class="card"><div class="g">
   <label>${T.n} no.<input disabled value="${isNew?'Given when you save':esc(ed.no)}"></label>
-  ${T.tax?`<label>Tax<select data-f="tax">${sel(ed.tax,taxOpts())}</select></label>`:''}${T.tax&&ed.gm==='O'&&ed.tax!=='N'?`<label>GST % (whole bill)<select data-f="gr">${sel(+ed.gr||0,GR)}</select></label>`:''}
-  <label>Design<select data-f="tpl">${sel(ed.tpl,TPL)}</select></label></div></div>`;
+  </div></div>`;
  let mid;
  if(t==='RC'){
   mid=`<div class="card"><div class="g">
@@ -86,18 +85,16 @@ A.termPick=id=>{const x=db.terms.find(t=>t.id===id);if(x){ed.terms=x.text;$('[da
 A.itemNew=()=>itemModal(-1);
 A.itemFind=q=>{
  q=String(q||'').toLowerCase().trim();const r=$('#i_res');if(!r)return;
- if(!q){r.innerHTML='';return}
- r.innerHTML=itemList().filter(x=>x.name.toLowerCase().includes(q)).slice(0,12).map(x=>`<button class="chip" data-act="prodPick" data-id="${esc(x.key)}">${esc(x.name)} \u00B7 \u20B9${n2(x.rate)}</button>`).join('')||'<small>No match - type the name below to add a custom item</small>';
+ const L=itemList().sort((a,b)=>a.name.localeCompare(b.name));
+ r.innerHTML=L.filter(x=>!q||x.name.toLowerCase().includes(q)).slice(0,q?12:40).map(x=>`<button class="chip" data-act="prodPick" data-id="${esc(x.key)}">${esc(x.name)} \u00B7 \u20B9${n2(x.rate)}</button>`).join('')||'<small>No match - type the name below to add a custom item</small>';
 };
-A.prodPick=k=>{A.prodFill(k);$('#i_find').value='';$('#i_res').innerHTML=''};
+A.prodPick=k=>{A.prodFill(k);$('#i_res').innerHTML='';const q=$('#i_q');if(q)q.focus()};
 A.itemEdit=i=>itemModal(+i);
 A.itemDel=i=>{ed.items.splice(+i,1);drawItems()};
 const itemModal=i=>{
- const T=TYPES[ed.type],it=i>=0?ed.items[i]:{n:'',h:'',u:'Nos',q:1,r:0,d:0,g:18};
+ const T=TYPES[ed.type],it=i>=0?ed.items[i]:{n:'',h:'',u:'Nos',q:1,r:0,d:0,g:gDef()};
  modal(`<h3>${i>=0?'Edit':'Add'} item</h3><div class="g" style="margin-top:10px">
- <label class="w2">Find item (products, stitching, fabrics)<input id="i_find" placeholder="Type to search\u2026" autocomplete="off"></label><div class="chips ibx w2" id="i_res"></div>
- <label class="w2">Or choose from list<select data-chg="prodFill"><option value="">\u2014 Custom item \u2014</option>${itemOpts()}</select></label>
- <label class="w2">Name *<input id="i_n" value="${esc(it.n)}"></label>
+ <label class="w2">Item *<input id="i_n" value="${esc(it.n)}" placeholder="Pick from the list or type a new item" autocomplete="off"></label><div class="chips ibx w2" id="i_res"></div>
  <label>HSN/SAC<input id="i_h" value="${esc(it.h)}"></label><label>Unit<input id="i_u" value="${esc(it.u)}"></label>
  <label>Qty<input id="i_q" type="number" inputmode="decimal" value="${it.q}"></label>
  ${T.money?`<label>Price (\u20B9)<input id="i_r" type="number" inputmode="decimal" value="${it.r}"></label><label>Discount %<input id="i_d" type="number" inputmode="decimal" value="${it.d}"></label>`:''}
@@ -113,6 +110,7 @@ A.itemSave=i=>{
  if(i>=0)ed.items[i]=it;else{
   ed.items.push(it);
   if($('#i_s')&&$('#i_s').checked&&!db.products.some(p=>p.name.toLowerCase()===it.n.toLowerCase())){db.products.push({id:uid(),name:it.n,hsn:it.h,unit:it.u,rate:it.r,gst:it.g});save()}
+  else if($('#i_s')&&$('#i_s').checked)toast('Already in your items - not added twice')
  }
  closeM();drawItems();
 };
@@ -185,8 +183,7 @@ A.vMore=id=>{
  ${v&&bal(d)>0.005?B('pay','\uD83D\uDCB0 Receive money'):''}${v&&f.tot>0&&f.rem>0?B('toDN','\uD83D\uDE9A Deliver items'):''}${v?B('edit','\u270F\uFE0F Edit order'):''}
  ${B('sharePdf','\uD83D\uDCE4 Share bill PDF')}${B('savePdf','Download bill PDF')}${B('print','Print bill')}${B('share','Share as text')}${B('slipSave','Download slip PDF')}
  ${B('vBill',vp==='bill'?'Hide bill preview':'Preview bill')}${B('vSlipPv',vp==='slip'?'Hide slip preview':'Preview slip')}
- ${v&&!d.inv?B('convert',ng?'Make non-GST bill':'Make GST bill'):''}${v?B('void','Cancel this order','del'):''}
- <label>Bill style<select data-chg="setTpl">${sel(d.tpl||'1',TPL)}</select></label></div><div class="bar" style="margin-top:10px"><button class="b" data-act="close">Close</button></div>`);
+ ${v&&!d.inv?B('convert',ng?'Make non-GST bill':'Make GST bill'):''}${v?B('void','Cancel this order','del'):''}</div><div class="bar" style="margin-top:10px"><button class="b" data-act="close">Close</button></div>`);
 };
 const ordHead=d=>{
  const s=stOf(d),v=s!=='Void',c=d.cu||{};
@@ -247,7 +244,6 @@ R.view=id=>{
   <div class="bar"><button class="b" data-act="savePdf" data-id="${id}">Download PDF</button><button class="b" data-act="print" data-id="${id}">Print</button><button class="b" data-act="share" data-id="${id}">Share as text</button></div>
   ${od?`<div class="bar"><button class="b" data-act="toggleSlip">${vs?'Show order':'Preview slip'}</button><button class="b" data-act="slipSave" data-id="${id}">Download slip</button></div>`:''}
   <div class="bar">${t==='QT'&&v&&!d.ord?`<button class="b" data-act="toOrder" data-id="${id}">Make an order</button>`:''}${(t==='QT'||t==='PI'||od)&&v&&!d.inv?`<button class="b" data-act="convert" data-id="${id}">${ng?'Make non-GST bill':'Make GST bill'}</button>`:''}${v?`<button class="b del" data-act="void" data-id="${id}">Cancel this ${TYPES[t].lbl.toLowerCase()}</button>`:''}</div>
-  <div class="bar"><small style="display:inline">Bill style</small><select data-chg="setTpl">${sel(d.tpl||'1',TPL)}</select></div>
  </details>
  <div class="paper">${vs&&od?slipHtml(d):docHtml(d)}</div>`;
  fit();
@@ -335,7 +331,7 @@ A.clientDel=id=>{if(confirm('Delete this customer? Existing documents keep their
 
 /* ---------- Products ---------- */
 const prodModal=id=>{
- const p=db.products.find(x=>x.id===id)||{unit:'Nos',gst:18};
+ const p=db.products.find(x=>x.id===id)||{unit:'Nos',gst:gDef()};
  modal(`<h3>${id?'Edit':'New'} product</h3><div class="g" style="margin-top:10px">
  <label class="w2">Name *<input id="p_name" value="${esc(p.name)}"></label>
  <label>HSN/SAC<input id="p_hsn" value="${esc(p.hsn)}"></label><label>Unit<input id="p_unit" value="${esc(p.unit)}"></label>
@@ -350,6 +346,7 @@ A.prodSave=id=>{
  const p={id:sh?'o'+uid():(id||uid()),name:gv('p_name'),hsn:gv('p_hsn'),unit:gv('p_unit')||'Nos',rate:+$('#p_rate').value||0,gst:+$('#p_gst').value};
  if(sh)p.ovr=id;else if(oldP.ovr)p.ovr=oldP.ovr;
  if(!p.name)return toast('Name required',1);
+ if(visA(db.products).some(x=>x.id!==id&&x.id!==p.id&&String(x.name).trim().toLowerCase()===p.name.trim().toLowerCase()))return toast('This item already exists - pick it instead',1);
  if(sh){db.products.push(p);hideShared(id)}else if(id)db.products[db.products.findIndex(x=>x.id===id)]=p;else db.products.push(p);
  if(save()){closeM();render()}
 };

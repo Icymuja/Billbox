@@ -4,7 +4,7 @@
    Load order: core, docs, views, orders, reports, app
    Upgrade path: bump VER, add MIG[oldVer]=db=>{...}; bump the cache name in sw.js.
    ===================================================================== */
-const KEY='invapp_db',VER=7,APPV='3.22.2';
+const KEY='invapp_db',VER=7,APPV='3.23.0';
 const $=(s,r=document)=>r.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -33,6 +33,8 @@ const TYPES={
  RC:{n:'Receipt',ic:'\uD83D\uDCB0',desc:'Manage all receipts',pre:'RC-',lbl:'Receipt',party:'RECEIVED FROM',pn:'Customer',due:'',money:1,items:0,tax:0,pay:0,ttl:'RECEIPT'}
 };
 const TKEYS=Object.keys(TYPES);
+const gstOn=()=>db.biz.gstOn!==false;
+const gDef=()=>db.biz.gstDef!=null&&db.biz.gstDef!==''?+db.biz.gstDef:5;
 const isInv=t=>t==='INV'||t==='NB';      /* bills that can receive payments */
 const isOrd=t=>t==='OD'||t==='UO';       /* tailoring orders */
 const TPL=[['1','Classic'],['2','Modern'],['3','Minimal'],['4','Bordered'],['5','Elegant']];

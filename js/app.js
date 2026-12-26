@@ -5,7 +5,7 @@
 A.close=closeM;
 A.nav=id=>go('#/'+id);
 A.list=t=>go('#/list/'+t);
-A.new=t=>go('#/new/'+t);
+A.new=t=>go('#/new/'+(t==='INV'&&typeof gstOn==='function'&&!gstOn()?'NB':t));
 A.view=id=>go('#/view/'+id);
 A.edit=id=>go('#/edit/'+id);
 
@@ -17,7 +17,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{const a=e.target.dataset.chg;if(a&&A[a])A[a](e.target.value,e.target)});
 document.addEventListener('input',e=>{
  const t=e.target,ds=t.dataset;
- if(t.id==='i_find'&&A.itemFind){A.itemFind(t.value);return}
+ if(t.id==='i_n'&&A.itemFind&&$('#i_res')){A.itemFind(t.value);return}
  if(ds.lm&&LM){                                  /* line modal field */
   const k=ds.lm,v=t.value;
   LM.L[k]=/^(q|fl|r|g)$/.test(k)?(+v||0):v;
@@ -141,3 +141,10 @@ try{if(typeof dedupeGar==='function'&&dedupeGar())save()}catch(e){}
 try{if(dedupeMasters())save()}catch(e){}
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* tap a number box: select what is there (0 / 1) so typing replaces it */
+document.addEventListener('focusin',e=>{
+ const t=e.target;if(!t||t.tagName!=='INPUT'||t.disabled||t.readOnly)return;
+ if(t.id==='i_n'&&!t.value&&A.itemFind&&$('#i_res'))A.itemFind('');
+ if(t.type==='number'||t.inputMode==='decimal'){setTimeout(()=>{try{t.select()}catch(x){}},0)}
+});

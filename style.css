@@ -347,3 +347,4 @@ body.locked #nav{display:none}
 .abar .b{min-height:52px;padding:6px 4px;font-size:14px}
 .ibx{max-height:160px;overflow:auto}
 .mm{display:grid;gap:8px;margin-top:10px}.mm .b{width:100%}
+.tpv{height:230px;overflow:hidden;border:1px solid var(--bd);border-radius:10px;background:#fff}.tpi{width:700px;transform:scale(.5);transform-origin:top left;pointer-events:none}.tpc.on{border:2px solid var(--p)}.tpc{cursor:pointer}

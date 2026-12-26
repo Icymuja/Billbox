@@ -36,7 +36,7 @@ const docHtml=d=>{
  const left=T.pay&&payOf(k)?`<div><b>PAYMENT INSTRUCTIONS</b><br>${br(payOf(k))}</div>`:d.type==='DN'?'<div><b>RECEIVED BY</b><div class="rb"></div></div>':'<div></div>';
  const foot=`<div class="ft pb">${left}<div class="sg"><b>For, ${esc(k.name)}</b>${B.sign?`<img src="${B.sign}">`:'<div class="gap"></div>'}<div>AUTHORIZED SIGNATURE</div></div></div>`;
  const nt=(d.notes?`<div class="nt pb"><b>NOTES</b><br>${br(d.notes)}</div>`:'')+(d.terms?`<div class="nt pb"><b>TERMS &amp; CONDITIONS</b><br>${br(d.terms)}</div>`:'');
- return `<div class="doc t${esc(d.tpl||'1')}" style="--ac:${esc(B.accent||'#4f46e5')}">${hd}<div class="mt pb">${bt}${mi}</div>${body}${foot}${nt}</div>`;
+ return `<div class="doc t${esc(db.biz.defTpl||'1')}" style="--ac:${esc(B.accent||'#4f46e5')}">${hd}<div class="mt pb">${bt}${mi}</div>${body}${foot}${nt}</div>`;
 };
 
 /* ---------- Tailor / workshop slip (no prices) ---------- */
@@ -59,7 +59,7 @@ const slipHtml=d=>{
  };
  let rows='';for(let i=0;i<ls.length;i+=2)rows+=`<div class="msr pb">${blk(ls[i],i)}${ls[i+1]?blk(ls[i+1],i+1):'<div></div>'}</div>`;
  const nt=d.notes?`<div class="nt pb"><b>NOTES</b><br>${br(d.notes)}</div>`:'';
- return `<div class="doc slip t${esc(d.tpl||'1')}" style="--ac:${esc(B.accent||'#4f46e5')}">${hd}${info}${sum}${fab}<h4 class="sh">Measurements</h4>${rows}${nt}</div>`;
+ return `<div class="doc slip t${esc(db.biz.defTpl||'1')}" style="--ac:${esc(B.accent||'#4f46e5')}">${hd}${info}${sum}${fab}<h4 class="sh">Measurements</h4>${rows}${nt}</div>`;
 };
 
 /* ---------- PDF engine: offline, A4, pages break between blocks (.pb), many documents per file ---------- */

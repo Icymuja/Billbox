@@ -154,7 +154,7 @@ R.dash=()=>{
  const sc={};oo.forEach(d=>{const s=d.stage||'Received';sc[s]=(sc[s]||0)+1});
  const ORD=['Received','Measuring','Cutting','In Stitching','Trial Ready','Quality Check','Completed','Ready'];
  const stg=Object.keys(sc).sort((x,y)=>(ORD.indexOf(x)<0?9:ORD.indexOf(x))-(ORD.indexOf(y)<0?9:ORD.indexOf(y)));
- const ACT=[['new/OD','\u2702\uFE0F','Retail Order','Measure and stitch','c1'],['new/UO','\uD83C\uDFE2','Bulk Order','Uniforms for a client','c2'],['new/INV','\uD83E\uDDFE','GST Bill','Tax invoice','c3'],['new/NB','\uD83D\uDCD2','Non-GST Bill','Simple bill','c4'],['new/QT','\uD83D\uDCDD','Quotation','Price estimate','c5'],['new/RC','\uD83D\uDCB0','Money Received','Receipt','c6']];
+ const ACT=[['new/OD','\u2702\uFE0F','Retail Order','Measure and stitch','c1'],['new/UO','\uD83C\uDFE2','Bulk Order','Uniforms for a client','c2'],['new/INV','\uD83E\uDDFE','Invoice','GST or non-GST','c3'],['new/QT','\uD83D\uDCDD','Quotation','Price estimate','c5'],['new/RC','\uD83D\uDCB0','Money Received','Receipt','c6']];
  app.innerHTML=`<div class="hero2"><div><small>${greet}</small><b>${esc(db.biz.name||'TailorBill')}</b></div><div class="bell" data-act="nav" data-id="notif" aria-label="Notifications">\uD83D\uDD14${unread.length?`<em>${unread.length}</em>`:''}</div></div>
  ${liveBar()}
  ${db.biz.name?'':'<div class="card note"><b>First step:</b> open <a href="#/set/profile">Settings \u203A Profile</a> and enter your shop name.</div>'}
@@ -210,9 +210,9 @@ A.ohSt=k=>{OH.st=k;render()};
 A.ohTy=k=>{OH.ty=k;render()};
 
 /* ---------- Billing hub ---------- */
-const BH={ty:'',q:''},BT=['INV','NB','QT','PI','DN','RC','PO'];
+const BH={ty:'',q:''},BT=['INV','QT','PI','DN','RC','PO'],bTy=d=>d.type==='NB'?'INV':d.type,bLbl=t=>t==='INV'?'Invoice':TYPES[t].n;
 const bhFill=()=>{
- const q=BH.q.toLowerCase(),L=db.docs.filter(d=>(BH.ty?d.type===BH.ty:BT.includes(d.type))&&(!q||(d.no+' '+(d.cu.company||'')+' '+(d.cu.name||'')).toLowerCase().includes(q)));
+ const q=BH.q.toLowerCase(),L=db.docs.filter(d=>(BH.ty?bTy(d)===BH.ty:BT.includes(bTy(d)))&&(!q||(d.no+' '+(d.cu.company||'')+' '+(d.cu.name||'')).toLowerCase().includes(q)));
  L.sort((a,b)=>b.date.localeCompare(a.date)||(b.seq||0)-(a.seq||0));
  $('#lst').innerHTML=L.length?rowsHtml(L.slice(0,200)):'<div class="empty"><span>\uD83E\uDDFE</span><b>Nothing here yet</b><small>Use a + New button above.</small></div>';
 };
@@ -224,8 +224,8 @@ R.billing=()=>{
  const MG=[['clients','\uD83D\uDC65','Customers','Parties and branches'],['products','\uD83D\uDCE6','Items & products','Products, stitching, fabrics'],['terms','\uD83D\uDCDC','Terms & conditions','Printed on bills'],['drafts/bill','\uD83D\uDCDD','Drafts',(typeof DR!=='undefined'?DR.list('bill').length:0)+' unfinished'],['expenses','\uD83E\uDDFE','Expenses','Rent, fabric, salary and more'],['money','\uD83D\uDCB9','Money summary','Received, spent and net'],['reports','\uD83D\uDCCA','Reports','Registers, PDF and CSV'],['set/invoice','\u2699\uFE0F','Invoice settings','Numbers, design, tax']];
  app.innerHTML=`<h2>Billing</h2>
  <div class="sum"><div><b>${rupee(billed)}</b><small>Billed this month</small></div><div><b>${rupee(got)}</b><small>Received this month</small></div><div><b${out?' class="warn"':''}>${rupee(out)}</b><small>To collect</small></div></div>
- <div class="bts">${BT.map(t=>`<div class="bt${BH.ty===t?' on':''}" data-act="bhTy" data-id="${t}"><span>${TYPES[t].ic}</span><b>${TYPES[t].n}</b><small>${db.docs.filter(d=>d.type===t).length} saved</small><button class="b sm pri" data-act="new" data-id="${t}">+ New</button></div>`).join('')}</div>
- ${flRow([['','All bills']].concat(BH.ty?[[BH.ty,TYPES[BH.ty].n]]:[]),BH.ty,'bhTy')}
+ <div class="bts">${BT.map(t=>`<div class="bt${BH.ty===t?' on':''}" data-act="bhTy" data-id="${t}"><span>${TYPES[t].ic}</span><b>${bLbl(t)}</b><small>${db.docs.filter(d=>bTy(d)===t).length} saved</small><button class="b sm pri" data-act="new" data-id="${t}">+ New</button></div>`).join('')}</div>
+ ${flRow([['','All bills']].concat(BH.ty?[[BH.ty,bLbl(BH.ty)]]:[]),BH.ty,'bhTy')}
  <input id="q" class="search" placeholder="Search number or name" value="${esc(BH.q)}"><div id="lst"></div>
  <h3 class="sec">Manage</h3><div class="mg">${MG.map(x=>`<div data-act="nav" data-id="${x[0]}"><span>${x[1]}</span><div><b>${x[2]}</b><small>${x[3]}</small></div></div>`).join('')}</div>`;
  $('#q').oninput=e=>{BH.q=e.target.value;bhFill()};bhFill();
@@ -263,7 +263,7 @@ const fld=(id,l,v,w2,t)=>`<label${w2?' class="w2"':''}>${l}<input id="${id}"${t?
 const back=()=>`<button class="b sm" data-act="nav" data-id="settings">\u2039 Settings</button>`;
 R.settings=()=>{
  const a=hasCl()?CL.auth():null,b=db.biz;
- const ROWS=[['set/profile','\uD83C\uDFEA','Profile',b.name||'Shop name, address, tax number, logo'],['set/invoice','\uD83E\uDDFE','Invoice settings','Numbers, design, tax, payment details, terms'],['set/orders','\u2702\uFE0F','Order settings','Measurements, delivery days, stitching defaults'],['set/account','\uD83D\uDC64','Account & phones',a?a.email:(hasCl()?'Not signed in':'Works in the installed app')],['set/data','\uD83D\uDCBE','Backup & data','Export, import, share the app']];
+ const ROWS=[['set/profile','\uD83C\uDFEA','Profile',b.name||'Shop name, address, tax number, logo'],['set/gst','\uD83D\uDCB9','GST & tax',gstOn()?'On \u00B7 '+(b.gstMode==='order'?'one rate for the whole bill':'rate per item'):'Off \u00B7 bills without GST'],['set/design','\uD83C\uDFA8','Bill design',(TPL.find(x=>x[0]===(b.defTpl||'1'))||TPL[0])[1]+' \u00B7 used on every bill, quotation and slip'],['set/invoice','\uD83E\uDDFE','Invoice settings','Numbers, payment details, terms'],['set/orders','\u2702\uFE0F','Order settings','Measurements, delivery days, stitching defaults'],['set/account','\uD83D\uDC64','Account & phones',a?a.email:(hasCl()?'Not signed in':'Works in the installed app')],['set/data','\uD83D\uDCBE','Backup & data','Export, import, share the app']];
  app.innerHTML=`<h2>Settings</h2><div class="mg one">${ROWS.map(x=>`<div data-act="nav" data-id="${x[0]}"><span>${x[1]}</span><div><b>${x[2]}</b><small>${esc(x[3])}</small></div><em>\u203A</em></div>`).join('')}</div><p class="mut" style="margin-top:14px">TailorBill v${APPV} \u00B7 data v${VER} \u00B7 <a href="#/update">Check for update</a></p>`;
 };
 const numRows=keys=>keys.map(t=>`<div class="g" style="grid-template-columns:1.3fr 1fr .8fr;margin-bottom:8px"><label>${TYPES[t].n} prefix<input id="n_p_${t}" value="${esc(db.seq[t].prefix)}"></label><label>Next no.<input id="n_n_${t}" type="number" value="${db.seq[t].next}"></label><label>Digits<input id="n_d_${t}" type="number" min="1" max="8" value="${db.seq[t].pad}"></label></div>`).join('');
@@ -289,11 +289,6 @@ R.set=a=>{
   <button class="b pri big" data-act="setProfile">Save profile</button>`,
  invoice:()=>`<div class="row"><h2>Invoice settings</h2>${back()}</div>
   <div class="card"><h3>Look and tax</h3><div class="g" style="margin-top:10px">
-  <label>Default design<select id="s_tpl">${sel(b.defTpl||'1',TPL)}</select></label>
-  <label>Accent colour<input id="s_ac" type="color" value="${esc(b.accent||'#4f46e5')}"></label>
-  <label>GST applies<select id="s_gm">${sel(b.gstMode==='order'?'order':'item',[['item','Per item / product'],['order','Whole bill (one rate)']])}</select></label>
-  <label>Whole-bill GST %<select id="s_ga">${sel(b.gstAll!=null&&b.gstAll!==''?b.gstAll:5,GR)}</select></label>
-  <label class="w2">Default tax<select id="s_tax">${sel(b.defTax||'CS',[['CS','GST: CGST + SGST'],['N','No GST']])}</select></label>
   <label>Payment due after (days)<input id="s_due" type="number" inputmode="numeric" value="${b.dueDays||''}" placeholder="e.g. 15"></label>
   <label class="w2">Payment instructions (bank / UPI)<textarea id="s_pay" rows="4">${esc(payOf(b))}</textarea></label></div></div>
   <div class="card"><h3>Bill numbers</h3><p class="mut">Each type has its own series: GST bills and non-GST bills never share numbers. Numbers are given in order with no gaps. Bills can be voided, never deleted.${syOn()?' While sync is on, a changed next number is also saved in the cloud (needs internet) so every phone continues from it.':''}</p>${numRows(INVK)}</div>
@@ -304,14 +299,26 @@ R.set=a=>{
   <label>Delivery in (days)<input id="s_dd" type="number" inputmode="numeric" value="${b.delDays||''}" placeholder="e.g. 7"></label>
   <label>Priority<select id="s_pri">${sel(b.defPri||'N',Object.entries(PRI))}</select></label>
   <label>Low fabric alert (metres)<input id="s_ls" type="number" inputmode="decimal" value="${b.lowStock||5}"></label>
-  <label>GST applies<select id="s_gm">${sel(b.gstMode==='order'?'order':'item',[['item','Per item / product'],['order','Whole bill or order (one rate)']])}</select></label>
-  <label>Whole-order GST %<select id="s_ga">${sel(b.gstAll!=null&&b.gstAll!==''?b.gstAll:5,GR)}</select></label>
-  <label>GST on stitching %<select id="s_gs">${sel(b.gstStitch!=null&&b.gstStitch!==''?b.gstStitch:5,GR)}</select></label>
-  <label>GST on fabric %<select id="s_gf">${sel(b.gstFabric!=null&&b.gstFabric!==''?b.gstFabric:5,GR)}</select></label>
   <label class="w2">Fallback measurement fields for custom garments (comma separated)<textarea id="s_mf" rows="2">${esc(b.mfields)}</textarea></label></div></div>
   <div class="card"><h3>Order numbers</h3>${numRows(ORDK)}</div>
   <div class="mg one">${[['garments','\uD83D\uDC54','Garment types','Rates, fields, size charts'],['fabrics','\uD83E\uDDF6','Fabrics','Stock and prices'],['tailors','\uD83E\uDDF5','Tailors','People who stitch']].map(x=>`<div data-act="nav" data-id="${x[0]}"><span>${x[1]}</span><div><b>${x[2]}</b><small>${x[3]}</small></div><em>\u203A</em></div>`).join('')}</div>
   <button class="b pri big" data-act="setOrders" style="margin-top:12px">Save order settings</button>`,
+ gst:()=>`<div class="row"><h2>GST &amp; tax</h2>${back()}</div>
+  <div class="card"><p class="mut">One place for all GST. It applies to orders, bulk orders, quotations, invoices and every other bill.</p><div class="g" style="margin-top:10px">
+  <label class="w2">Charge GST<select id="s_on">${sel(gstOn()?'1':'0',[['1','On - GST bills and GST on orders'],['0','Off - bills without GST']])}</select></label>
+  <label class="w2">GST type<select id="s_tax">${sel(b.defTax==='I'?'I':'CS',[['CS','CGST + SGST (same state)'],['I','IGST (other state)']])}</select><small>Switches to IGST automatically when a customer is in another state.</small></label>
+  <label class="w2">GST applies<select id="s_gm">${sel(b.gstMode==='order'?'order':'item',[['item','Per item / product (rate on each item)'],['order','Whole bill or order (one rate)']])}</select></label>
+  <label>Whole bill GST %<select id="s_ga">${sel(b.gstAll!=null&&b.gstAll!==''?b.gstAll:5,GR)}</select></label>
+  <label>Default item GST %<select id="s_gd">${sel(gDef(),GR)}</select></label>
+  <label>GST on stitching %<select id="s_gs">${sel(b.gstStitch!=null&&b.gstStitch!==''?b.gstStitch:5,GR)}</select></label>
+  <label>GST on fabric %<select id="s_gf">${sel(b.gstFabric!=null&&b.gstFabric!==''?b.gstFabric:5,GR)}</select></label></div></div>
+  <button class="b pri big" data-act="setGst">Save GST settings</button>`,
+ design:()=>{
+  const smp=k=>{const s=Object.assign(blank('INV'),{no:'INV-0001',cu:{name:'Sample Customer',phone:'98765 43210'},tax:'CS',items:[{n:'Shirt stitching',h:'9988',u:'Pcs',q:2,r:350,d:0,g:5},{n:'Fabric - Cotton',h:'',u:'Mtr',q:3,r:220,d:0,g:5}],biz:snap()});const was=db.biz.defTpl;db.biz.defTpl=k;let h='';try{h=docHtml(s)}catch(e){h='<p class="mut">Preview not available</p>'}db.biz.defTpl=was;return h};
+  return `<div class="row"><h2>Bill design</h2>${back()}</div><p class="mut">Pick one design. It is used on every bill, quotation, order and measurement slip.</p>
+  <div class="card"><label>Accent colour<input id="s_ac" type="color" value="${esc(b.accent||'#4f46e5')}" data-chg="setAccent"></label></div>
+  ${TPL.map(([k,n])=>`<div class="card tpc${(b.defTpl||'1')===k?' on':''}" data-act="pickTpl" data-id="${k}"><div class="row" style="margin:0 0 8px"><b>${esc(n)}</b><span class="${(b.defTpl||'1')===k?'okt':'mut'}">${(b.defTpl||'1')===k?'\u2713 Selected':'Tap to use'}</span></div><div class="tpv"><div class="tpi">${smp(k)}</div></div></div>`).join('')}`;
+ },
  account:()=>`<div class="row"><h2>Account &amp; phones</h2>${back()}</div>${window.cloudCard?cloudCard():''}`,
  data:()=>`<div class="row"><h2>Backup &amp; data</h2>${back()}</div>
   <div class="card"><h3>Backup &amp; move data</h3><p class="mut">Your data is kept on this phone. Export regularly, or share the backup file to move your data to another phone.</p><div class="bar"><button class="b" data-act="export">Export backup</button><button class="b" data-act="shareBackup">Share backup</button><label class="b" style="flex-direction:row;color:inherit;font-size:inherit">Import backup<input type="file" accept=".json,application/json" data-chg="import" hidden></label></div></div>
@@ -340,15 +347,21 @@ const numCloud=async ns=>{
 A.setInvoice=async()=>{
  const ns=numSave(INVK);if(!ns)return;
  if(!await numCloud(ns))return;
- db.biz={...db.biz,defTpl:$('#s_tpl').value,accent:$('#s_ac').value,defTax:$('#s_tax').value,gstMode:$('#s_gm').value,gstAll:+$('#s_ga').value,dueDays:+$('#s_due').value||0,pay:$('#s_pay').value.trim()};
+ db.biz={...db.biz,dueDays:+$('#s_due').value||0,pay:$('#s_pay').value.trim()};
  ['bank','acc','ifsc','upi'].forEach(k=>delete db.biz[k]);
  db.seq=Object.assign({},db.seq,ns);
  if(save())toast('Invoice settings saved');
 };
+A.setGst=()=>{
+ db.biz={...db.biz,gstOn:$('#s_on').value==='1',defTax:$('#s_tax').value,gstMode:$('#s_gm').value,gstAll:+$('#s_ga').value,gstDef:+$('#s_gd').value,gstStitch:+$('#s_gs').value,gstFabric:+$('#s_gf').value};
+ if(save())toast('GST settings saved');
+};
+A.pickTpl=k=>{db.biz.defTpl=k;if(save()){render();toast('Design selected')}};
+A.setAccent=v=>{db.biz.accent=v;if(save())render()};
 A.setOrders=async()=>{
  const ns=numSave(ORDK);if(!ns)return;
  if(!await numCloud(ns))return;
- db.biz={...db.biz,delDays:+$('#s_dd').value||0,defPri:$('#s_pri').value,lowStock:+$('#s_ls').value||5,gstStitch:+$('#s_gs').value,gstMode:$('#s_gm').value,gstAll:+$('#s_ga').value,gstFabric:+$('#s_gf').value,mfields:$('#s_mf').value.trim()||MF};
+ db.biz={...db.biz,delDays:+$('#s_dd').value||0,defPri:$('#s_pri').value,lowStock:+$('#s_ls').value||5,mfields:$('#s_mf').value.trim()||MF};
  db.seq=Object.assign({},db.seq,ns);
  if(save())toast('Order settings saved');
 };
