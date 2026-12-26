@@ -7,8 +7,10 @@ const ln=s=>s?`<div>${s}</div>`:'';
 const row=(l,v)=>`<div><b>${l}</b><span>${v}</span></div>`;
 const logoHd=B=>`<div class="lgw">${B.logo?`<img src="${B.logo}">`:''}</div>`;
 
+/* shop details as saved on the bill; anything missing then (e.g. GSTIN added later) is taken from the profile now */
+const bizOf=d=>{const k=Object.assign({},d.biz||{});['name','addr','phone','email','gstin','gstLabel','state','logo','sign'].forEach(f=>{if(!k[f]&&db.biz[f])k[f]=db.biz[f]});return k};
 const docHtml=d=>{
- const T=TYPES[d.type],k=d.biz||{},cu=d.cu||{},B=db.biz,gst=T.tax&&d.tax!=='N';
+ const T=TYPES[d.type],k=bizOf(d),cu=d.cu||{},B=db.biz,gst=T.tax&&d.tax!=='N';
  const title=d.type==='INV'&&gst?'TAX INVOICE':T.ttl;
  const hd=`<div class="hd pb">${logoHd(B)}
   <div class="bz"><div class="bn">${esc(k.name)}</div>${ln(br(k.addr))}${ln((k.phone?'\u260E '+esc(k.phone):'')+(k.phone&&k.email?' &nbsp; ':'')+(k.email?'\u2709 '+esc(k.email):''))}${k.state?ln(`<b>State Name</b> ${esc(k.state)}`):''}${k.gstin&&d.tax!=='N'?ln(`<b>${esc(k.gstLabel||'GSTIN')}:</b> ${esc(k.gstin)}`):''}</div>
@@ -43,7 +45,7 @@ const docHtml=d=>{
 const fabInfo=l=>l.fm==='S'?`Shop fabric: ${esc(l.f)}${l.fl?' ('+(+l.fl)+' m'+(l.q>1?' \u00D7 '+l.q:'')+')':''}`:l.fm==='G'?'Customer fabric'+(l.fd?': '+esc(l.fd):''):esc(l.f||'');
 const sfx=(l,v)=>/^[\d.\/\s]+$/.test(v)?(l.u==='cm'?' cm':'\u2033'):'';
 const slipHtml=d=>{
- const k=d.biz||{},cu=d.cu||{},B=db.biz,ls=d.mlines||[],corp=d.type==='UO';
+ const k=bizOf(d),cu=d.cu||{},B=db.biz,ls=d.mlines||[],corp=d.type==='UO';
  const fs=l=>{const g=gOf(l);return g?g.fields.map(f=>f.l):mf()};
  const hd=`<div class="hd pb">${logoHd(B)}<div class="bz"><div class="bn">${esc(k.name)}</div>${ln(k.phone?'\u260E '+esc(k.phone):'')}</div><div class="ttl">MEASUREMENT SLIP</div></div>`;
  const info=`<div class="mt pb"><div class="bt"><b>${corp?'CLIENT':'CUSTOMER'}</b>${ln(esc(cu.company||cu.name))}${cu.company&&cu.name?ln(esc(cu.name)):''}${d.branch?ln('<b>Branch:</b> '+esc(d.branch)):''}${cu.phone?ln('\u260E '+esc(cu.phone)):''}</div><div class="mi">${row('Order#',esc(d.no))}${row('Order date:',fd(d.date))}${d.due?row('Delivery date:',fd(d.due)):''}${d.pri&&d.pri!=='N'?row('Priority:','<b class="vd">'+PRI[d.pri].toUpperCase()+'</b>'):''}${d.trial?row('Trial date:',fd(d.trial)):''}${d._tag?row('For:','<b>'+esc(d._tag)+'</b>'):''}${row('Pieces:',pcs(d))}${d.ref?row('Ref:',esc(d.ref)):''}</div></div>`;
