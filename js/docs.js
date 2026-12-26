@@ -11,9 +11,9 @@ const docHtml=d=>{
  const T=TYPES[d.type],k=d.biz||{},cu=d.cu||{},B=db.biz,gst=T.tax&&d.tax!=='N';
  const title=d.type==='INV'&&gst?'TAX INVOICE':T.ttl;
  const hd=`<div class="hd pb">${logoHd(B)}
-  <div class="bz"><div class="bn">${esc(k.name)}</div>${ln(br(k.addr))}${ln((k.phone?'\u260E '+esc(k.phone):'')+(k.phone&&k.email?' &nbsp; ':'')+(k.email?'\u2709 '+esc(k.email):''))}${k.state?ln(`<b>State Name</b> ${esc(k.state)}`):''}${k.gstin?ln(`<b>${esc(k.gstLabel||'GSTIN')}:</b> ${esc(k.gstin)}`):''}</div>
+  <div class="bz"><div class="bn">${esc(k.name)}</div>${ln(br(k.addr))}${ln((k.phone?'\u260E '+esc(k.phone):'')+(k.phone&&k.email?' &nbsp; ':'')+(k.email?'\u2709 '+esc(k.email):''))}${k.state?ln(`<b>State Name</b> ${esc(k.state)}`):''}${k.gstin&&d.tax!=='N'?ln(`<b>${esc(k.gstLabel||'GSTIN')}:</b> ${esc(k.gstin)}`):''}</div>
   <div class="ttl">${title}</div></div>`;
- const bt=`<div class="bt"><b>${T.party}</b>${ln(esc(cu.company||cu.name))}${cu.company&&cu.name?ln(esc(cu.name)):''}${ln(br(cu.addr))}${d.branch?ln('<b>Branch:</b> '+esc(d.branch)):''}${cu.phone?ln('\u260E '+esc(cu.phone)):''}${ln(esc(cu.email))}${cu.gstin?ln(`<b>GSTIN:</b> ${esc(cu.gstin)}`):''}${cu.state?ln(`<b>State Name:</b> ${esc(cu.state)}`):''}</div>`;
+ const bt=`<div class="bt"><b>${T.party}</b>${ln(esc(cu.company||cu.name))}${cu.company&&cu.name?ln(esc(cu.name)):''}${ln(br(cu.addr))}${d.branch?ln('<b>Branch:</b> '+esc(d.branch)):''}${cu.phone?ln('\u260E '+esc(cu.phone)):''}${ln(esc(cu.email))}${cu.gstin&&d.tax!=='N'?ln(`<b>GSTIN:</b> ${esc(cu.gstin)}`):''}${cu.state?ln(`<b>State Name:</b> ${esc(cu.state)}`):''}</div>`;
  const mi=`<div class="mi">${row(T.lbl+'#',esc(d.no))}${row(T.lbl+' Date:',fd(d.date))}${d.due?row(T.due+':',fd(d.due)):''}${d.ref?row('Ref:',esc(d.ref)):''}${isOrd(d.type)?(d.pri&&d.pri!=='N'?row('Priority:','<b class="vd">'+PRI[d.pri]+'</b>'):'')+row('Pieces:',pcs(d))+(d.trial?row('Trial date:',fd(d.trial)):''):''}${d.from?row('From:',esc(d.from)):''}${d.status==='Void'?'<div class="vd">VOID</div>':''}</div>`;
  let body='';
  if(d.type==='RC'){

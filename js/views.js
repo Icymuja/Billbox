@@ -13,9 +13,9 @@ const fit=()=>{const p=$('.paper'),d=p&&$('.doc',p);if(!d)return;const s=Math.mi
 
 R.list=t=>{
  if(!TYPES[t])return go('#/dash');
- const T=TYPES[t];
- app.innerHTML=`<div class="row"><h2>${T.n}s</h2><button class="b pri" data-act="new" data-id="${t}">+ New</button></div><input id="q" class="search" placeholder="Search number or name"><div id="lst"></div>`;
- const fill=()=>{const q=$('#q').value.toLowerCase();$('#lst').innerHTML=rowsHtml(db.docs.filter(d=>d.type===t&&(d.no+(d.cu.company||'')+d.cu.name).toLowerCase().includes(q)).sort((a,b)=>(b.seq||0)-(a.seq||0)))};
+ const T=TYPES[t],inv=t==='INV',ttl=inv?'Invoices':T.n+'s';
+ app.innerHTML=`<input id="q" class="search" placeholder="Search number, name or phone"><div class="row"><h2>${ttl}</h2><button class="b pri" data-act="new" data-id="${t}">+ New ${inv?'invoice':esc(T.lbl.toLowerCase())}</button></div><div id="lst"></div>`;
+ const fill=()=>{const q=$('#q').value.toLowerCase();$('#lst').innerHTML=rowsHtml(db.docs.filter(d=>(inv?isInv(d.type):d.type===t)&&(d.no+(d.cu.company||'')+(d.cu.name||'')+(d.cu.phone||'')).toLowerCase().includes(q)).sort((a,b)=>(b.seq||0)-(a.seq||0)))};
  $('#q').oninput=fill;fill();
 };
 
@@ -183,7 +183,7 @@ A.vMore=id=>{
  ${v&&bal(d)>0.005?B('pay','\uD83D\uDCB0 Receive money'):''}${v&&f.tot>0&&f.rem>0?B('toDN','\uD83D\uDE9A Deliver items'):''}${v?B('edit','\u270F\uFE0F Edit order'):''}
  ${B('sharePdf','\uD83D\uDCE4 Share bill PDF')}${B('savePdf','Download bill PDF')}${B('print','Print bill')}${B('share','Share as text')}${B('slipSave','Download slip PDF')}
  ${B('vBill',vp==='bill'?'Hide bill preview':'Preview bill')}${B('vSlipPv',vp==='slip'?'Hide slip preview':'Preview slip')}
- ${v&&!d.inv?B('convert',ng?'Make non-GST bill':'Make GST bill'):''}${v?B('void','Cancel this order','del'):''}</div><div class="bar" style="margin-top:10px"><button class="b" data-act="close">Close</button></div>`);
+ ${v&&!d.inv?B('convert',ng?'Make non-GST bill':'Make GST bill'):''}${v?B('void','Delete this order','del'):''}</div><div class="bar" style="margin-top:10px"><button class="b" data-act="close">Close</button></div>`);
 };
 const ordHead=d=>{
  const s=stOf(d),v=s!=='Void',c=d.cu||{};
@@ -243,7 +243,7 @@ R.view=id=>{
  <details class="more"><summary>More options</summary>
   <div class="bar"><button class="b" data-act="savePdf" data-id="${id}">Download PDF</button><button class="b" data-act="print" data-id="${id}">Print</button><button class="b" data-act="share" data-id="${id}">Share as text</button></div>
   ${od?`<div class="bar"><button class="b" data-act="toggleSlip">${vs?'Show order':'Preview slip'}</button><button class="b" data-act="slipSave" data-id="${id}">Download slip</button></div>`:''}
-  <div class="bar">${t==='QT'&&v&&!d.ord?`<button class="b" data-act="toOrder" data-id="${id}">Make an order</button>`:''}${(t==='QT'||t==='PI'||od)&&v&&!d.inv?`<button class="b" data-act="convert" data-id="${id}">${ng?'Make non-GST bill':'Make GST bill'}</button>`:''}${v?`<button class="b del" data-act="void" data-id="${id}">Cancel this ${TYPES[t].lbl.toLowerCase()}</button>`:''}</div>
+  <div class="bar">${t==='QT'&&v&&!d.ord?`<button class="b" data-act="toOrder" data-id="${id}">Make an order</button>`:''}${(t==='QT'||t==='PI'||od)&&v&&!d.inv?`<button class="b" data-act="convert" data-id="${id}">${ng?'Make non-GST bill':'Make GST bill'}</button>`:''}${v?`<button class="b del" data-act="void" data-id="${id}">Delete this ${TYPES[t].lbl.toLowerCase()}</button>`:''}</div>
  </details>
  <div class="paper">${vs&&od?slipHtml(d):docHtml(d)}</div>`;
  fit();
@@ -271,11 +271,14 @@ A.payGo=id=>{
 };
 A.void=id=>{
  const d=find(id);
- if(!confirm(`Void ${d.no}? The number stays used so the sequence has no gaps.`))return;
+ if(!confirm(`Delete ${d.no} completely? This cannot be undone.`))return;
  unapply(d);
  if(isOrd(d.type)){stockAdj(d.fu,1);d.fu={}}
- d.status='Void';
- if(save())render();
+ db.docs=db.docs.filter(x=>x.id!==id);
+ if(db.asg)db.asg=db.asg.filter(x=>x.doc!==id);
+ const sq=db.seq[d.type];   /* last number deleted (phone-only data): give it back so there is no gap */
+ if(sq&&d.seq&&sq.next===d.seq+1&&!(typeof syOn==='function'&&syOn()))sq.next=d.seq;
+ if(save()){toast(d.no+' deleted');go(isOrd(d.type)?'#/orders':'#/list/'+(d.type==='NB'?'INV':d.type))}
 };
 /* quotation / proforma / order -> invoice (GST) or non-GST bill (own series) */
 A.convert=id=>{
