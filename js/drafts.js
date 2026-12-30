@@ -11,7 +11,7 @@ DR.put=l=>{try{localStorage.setItem(DR.key(),JSON.stringify(l))}catch(e){}};
 DR.get=id=>DR.all().find(x=>x.id===id);
 DR.drop=id=>DR.put(DR.all().filter(x=>x.id!==id));
 DR.list=g=>DR.all().filter(x=>!g||g==='all'||(g==='ord'?isOrd(x.type):!isOrd(x.type))).sort((a,b)=>b.at-a.at);
-DR.dirty=e=>!!(e&&(e.clientId||(e.cu&&(e.cu.name||e.cu.company))||(e.items&&e.items.length)||(e.mlines&&e.mlines.length)||+e.amt>0));
+DR.dirty=e=>!!(e&&(e.pend||e.clientId||(e.cu&&(e.cu.name||e.cu.company))||(e.items&&e.items.length)||(e.mlines&&e.mlines.length)||+e.amt>0));
 DR.keep=e=>{
  const l=DR.all().filter(x=>x.id!==e.id);
  l.push({id:e.id,type:e.type,at:Date.now(),who:(e.cu&&(e.cu.company||e.cu.name))||'',n:(e.mlines&&e.mlines.length)||(e.items&&e.items.length)||0,ed:clone(e)});
@@ -22,6 +22,7 @@ DR.leave=()=>{
  const h=location.hash,p=DR.h;DR.h=h;
  if(h===p)return;
  if(/^#\/(new|draft)\b/.test(p)&&ed&&DR.nw&&!find(ed.id)){
+  if(typeof lmStash==='function')lmStash();
   if(ed.type!=='NB'&&DR.dirty(ed)){DR.keep(ed);toast('Saved as draft')}
   else if(ed.type==='NB'||!DR.dirty(ed))DR.drop(ed.id);
   ed=null;DR.nw=0;
@@ -31,7 +32,7 @@ DR.leave=()=>{
  const rn=R.new,re=R.edit;
  R.new=t=>{DR.nw=1;rn(t)};
  R.edit=id=>{DR.nw=0;re(id)};
- R.draft=id=>{const x=DR.get(id);if(!x||!TYPES[x.ed.type])return go('#/drafts');ed=clone(x.ed);DR.nw=1;editor()};
+ R.draft=id=>{const x=DR.get(id);if(!x||!TYPES[x.ed.type])return go('#/drafts');ed=clone(x.ed);DR.nw=1;editor();if(ed.pend&&typeof A.pendOpen==='function')A.pendOpen()};
 }
 R.drafts=g=>{
  const L=DR.list(g);
@@ -42,3 +43,23 @@ R.drafts=g=>{
 };
 A.drOpen=id=>go('#/draft/'+id);
 A.drDel=id=>{if(confirm('Discard this draft?')){DR.drop(id);render()}};
+
+/* every change on an unsaved new order / bill is kept straight away, so closing the app or the phone dying loses nothing */
+DR.auto=()=>{
+ if(!ed||!DR.nw||ed.type==='NB'||find(ed.id)||!/^#\/(new|draft)\b/.test(location.hash))return;
+ const e=clone(ed),p=typeof lmPend==='function'?lmPend():null;if(p)e.pend=p;
+ if(DR.dirty(e))DR.keep(e);
+};
+{let t=null;const q=()=>{clearTimeout(t);t=setTimeout(DR.auto,600)};
+ document.addEventListener('input',q);document.addEventListener('click',q);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)DR.auto()});
+ window.addEventListener('pagehide',DR.auto);
+}
+A.edCancel=()=>{
+ const isNew=ed&&!find(ed.id);
+ if(isNew&&DR.dirty(ed)&&!confirm('Discard what you entered? It will not be kept as a draft.'))return;
+ const t=ed.type,id=ed.id;
+ if(isNew){DR.drop(id);DR.nw=0}
+ ed=null;LM=null;closeM();
+ go(!isNew?'#/view/'+id:isOrd(t)?'#/orders':'#/list/'+(t==='NB'?'INV':t));
+};

@@ -89,14 +89,15 @@ const ordEditor=()=>{
  ${notesCard()}
  ${!corp&&!ed.clientId?`<label class="chk"><input type="checkbox" data-f="keep"${ed.keep?' checked':''}> Save this customer for next time</label>`:''}
  <div class="card"><div class="g"><label>Order date<input type="date" data-f="date" value="${esc(ed.date)}"></label><label>Target delivery<input type="date" data-f="due" value="${esc(ed.due)}"></label>${paySum(ed)>0&&find(ed.id)?`<label class="w2">Received so far (\u20B9)<input value="${n2(paySum(ed))}" disabled><small>Add more from the order page: Receive money</small></label>`:`<label>Advance received (\u20B9)<input type="number" inputmode="decimal" data-f="adv" value="${ed.adv||''}"></label><label>Advance paid by<select data-f="advM">${sel(ed.advM||'Cash',MODES)}</select></label>`}</div></div>
- <div class="bar"><button class="b pri" data-act="saveDoc">Save order</button><button class="b" data-act="list" data-id="${t}">Cancel</button></div>`;
+ <div class="bar"><button class="b pri" data-act="saveDoc">Save order</button><button class="b" data-act="edCancel">Cancel</button></div>`;
  showCu();drawItems();
 };
 A.setPri=k=>{ed.pri=k;document.querySelectorAll('[data-act=setPri]').forEach(b=>b.classList.toggle('on',b.dataset.id===k))};
 const lineRow=(l,i,corp)=>{const fi=fabInfo(l);return `<div class="it"><div class="ib" data-act="lineEdit" data-id="${i}"><b>${corp?esc(l.i):i+1+'. '+esc(l.i)}</b><small>${fi}${fi?' \u00B7 ':''}\u00D7${l.q}${l.sz?' \u00B7 '+esc(l.sz):''}${l.tl?' \u00B7 \uD83D\uDC77 '+esc(tlName(l.tl)):''}</small><small>${esc(Object.entries(l.m||{}).filter(x=>x[1]).map(x=>x[0]+' '+x[1]).join(' \u00B7 '))}</small></div><div class="r"><b>\u20B9${n2(l.q*l.r)}</b><button class="b sm del" data-act="lineDel" data-id="${i}">\u2715</button></div></div>`};
 /* bulk order: one card per person, each person can hold several garments */
 const pKey=n=>String(n||'').trim().toLowerCase().replace(/\s+/g,' ');
-const lineCards=()=>{
+const lineCards=()=>pendCard()+lineCards0();
+const lineCards0=()=>{
  const L=ed.mlines||[];
  if(ed.type!=='UO')return L.map((l,i)=>lineRow(l,i,false)).join('');
  const g=[],ix={};
@@ -109,12 +110,27 @@ const lineCards=()=>{
 A.lineAddFor=i=>{const l=ed.mlines[+i];if(l)lineModal(-1,{n:l.n,ph:l.ph},false)};
 
 /* ---------- Garment / person line editor (modal) ---------- */
+/* a person / garment typed but not saved is kept on the order (and in the draft) until you press Cancel or Discard */
+const lmPend=()=>{
+ if(!LM||!ed||!isOrd(ed.type))return null;
+ const L=LM.L,has=Object.values(L.m||{}).some(v=>String(v).trim())||(String(L.n||'').trim()&&String(L.n||'').trim()!==LM.pn);
+ return has?{i:LM.i,L:clone(L),custom:LM.custom,pn:LM.pn}:null;
+};
+const lmStash=()=>{const p=lmPend();if(p)ed.pend=p;LM=null};
+const pendCard=()=>{
+ const p=ed.pend;if(!p)return '';
+ const n=Object.values(p.L.m||{}).filter(v=>String(v).trim()).length;
+ return `<div class="card" style="border:2px solid var(--wa)"><b>\u26A0 Not saved yet: ${esc(p.L.n||p.L.i||'new line')}</b><small>${esc(p.L.i||'No garment chosen')} \u00B7 ${n} measurement${n===1?'':'s'} entered. It is not on the order until you save it.</small><div class="bar" style="margin-top:8px"><button class="b pri sm" data-act="pendOpen">Continue</button><button class="b sm del" data-act="pendDrop">Discard</button></div></div>`;
+};
+A.pendOpen=()=>{const p=ed.pend;if(!p)return;ed.pend=null;LM={i:p.i,L:p.L,pn:p.pn||'',custom:p.custom};lineDraw()};
+A.pendDrop=()=>{if(confirm('Discard this unsaved entry?')){ed.pend=null;drawItems()}};
+A.lineCancel=()=>{LM=null;if(ed)ed.pend=null;closeM();drawItems()};
 let LM=null; /* {i: index or -1, L: draft line, custom: free-text garment} */
 const newLine=pre=>Object.assign({n:'',gid:'',i:'',u:'in',q:1,fm:'N',fid:'',fl:0,fd:'',f:'',r:0,g:gDef(),m:{},t:'',sz:'',ra:1,tl:'',eid:'',dept:'',des:'',ph:'',cut:0,sti:0},pre||{});
 const lineModal=(i,pre,custom)=>{
  const L=i>=0?clone(ed.mlines[i]):newLine(pre);
  if(i>=0){if(!L.fm){L.fm='N';L.fd=L.fd||L.f||''}L.ra=0;L.m=L.m||{}}
- LM={i,L,custom:custom!==undefined?custom:(!!L.i&&!gOf(L))};
+ LM={i,L,pn:(pre&&pre.n)||(i>=0?L.n:''),custom:custom!==undefined?custom:(!!L.i&&!gOf(L))};
  lineDraw();
 };
 /* price per piece = stitching rate + shop fabric (metres x price) unless the price was typed by hand */
@@ -145,7 +161,7 @@ const lineDraw=()=>{
  ${db.tailors.length?`<label style="margin-top:10px">Assign to tailor<select data-lm="tl"><option value="">\u2014 Unassigned \u2014</option>${db.tailors.map(x=>`<option value="${x.id}"${x.id===L.tl?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}
  <div class="g" style="margin-top:10px"><label>Price per piece (\u20B9)<input id="l_r" data-lm="r" type="number" inputmode="decimal" value="${L.r||''}"></label>${gst?`<label>GST %<select data-lm="g">${sel(L.g,GR)}</select></label>`:''}</div>
  <small>Price = stitching rate${g?' (\u20B9'+n2(g.rate)+')':''} + shop fabric cost. You can overwrite it.</small>
- <div class="bar" style="margin-top:12px"><button id="l_save" class="b pri" data-act="lineSave">Save</button>${LM.i<0?`<button class="b" data-act="lineNext">${corp?'Save &amp; next person':'Save &amp; add other garment'}</button>${corp?'<button class="b" data-act="lineSame">Save &amp; another garment (same person)</button>':''}`:''}<button class="b" data-act="close">Cancel</button></div>`);
+ <div class="bar" style="margin-top:12px"><button id="l_save" class="b pri" data-act="lineSave">Save</button>${LM.i<0?`<button class="b" data-act="lineNext">${corp?'Save &amp; next person':'Save &amp; add other garment'}</button>${corp?'<button class="b" data-act="lineSame">Save &amp; another garment (same person)</button>':''}`:''}<button class="b" data-act="lineCancel">Cancel</button></div>`);
 };
 const lineCommit=()=>{
  const L=LM.L,g=gOf(L),corp=ed.type==='UO';
@@ -162,6 +178,7 @@ const lineCommit=()=>{
  L.t=String(L.t||'').trim();['eid','dept','des'].forEach(k=>L[k]=String(L[k]||'').trim());L.ph=String(L.ph||'').replace(/[^\d+ ]/g,'').trim();L.fd=String(L.fd||'').trim();L.u=g?g.unit:(L.u||'in');L.f=fabLabel(L);
  delete L.ra;
  if(LM.i>=0)ed.mlines[LM.i]=L;else ed.mlines.push(L);
+ ed.pend=null;
  return L;
 };
 A.lineNew=()=>lineModal(-1);
@@ -188,7 +205,7 @@ const retLine=(kind,x)=>{
 A.linePreset=s=>{const L=LM.L,g=gOf(L);if(g&&g.sizes&&g.sizes[s]){L.m=Object.assign({},L.m,Object.fromEntries(Object.entries(g.sizes[s]).map(([k,v])=>[k,String(Math.round(parseFloat(v))||'')])));L.sz=s}lineDraw()};
 A.qtyDec=()=>{const L=LM.L;L.q=Math.max(1,(+L.q||1)-1);$('#l_q').value=L.q};
 A.qtyInc=()=>{const L=LM.L;L.q=(+L.q||0)+1;$('#l_q').value=L.q};
-A.lineSave=()=>{if(lineCommit()){closeM();drawItems()}};
+A.lineSave=()=>{if(lineCommit()){LM=null;closeM();drawItems()}};
 A.lineSame=()=>{
  const L=lineCommit();if(!L)return;
  drawItems();lineModal(-1,{n:L.n,ph:L.ph},false);toast('Added - choose the next garment for '+L.n);

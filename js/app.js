@@ -142,9 +142,12 @@ try{if(dedupeMasters())save()}catch(e){}
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
-/* tap a number box: select what is there (0 / 1) so typing replaces it */
+/* tap a number box: select what is there (0 / 1) so typing replaces it.
+   Must be synchronous - a delayed select() ran after the first typed digit and swallowed it. */
+const numBox=t=>t&&t.tagName==='INPUT'&&!t.disabled&&!t.readOnly&&(t.type==='number'||t.inputMode==='decimal')&&!(t.dataset&&t.dataset.mk!==undefined);
 document.addEventListener('focusin',e=>{
- const t=e.target;if(!t||t.tagName!=='INPUT'||t.disabled||t.readOnly)return;
+ const t=e.target;if(!t||t.tagName!=='INPUT')return;
  if(t.id==='i_n'&&!t.value&&A.itemFind&&$('#i_res'))A.itemFind('');
- if(t.type==='number'||t.inputMode==='decimal'){setTimeout(()=>{try{t.select()}catch(x){}},0)}
+ if(numBox(t)&&t.value!==''){try{t.select()}catch(x){}}
 });
+document.addEventListener('mouseup',e=>{if(numBox(e.target)&&e.target.value!=='')e.preventDefault()});

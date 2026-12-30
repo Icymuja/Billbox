@@ -4,7 +4,7 @@
    customers / products / terms, settings, document actions.
    ===================================================================== */
 const modal=h=>{const m=$('#modal'),old=$('.mb',m),st=old?old.scrollTop:0;m.innerHTML=`<div class="mb">${h}</div>`;m.classList.add('on');const nb=$('.mb',m);if(nb)nb.scrollTop=st};
-const closeM=()=>$('#modal').classList.remove('on');
+const closeM=()=>{const had=typeof LM!=='undefined'&&LM;if(typeof lmStash==='function')lmStash();$('#modal').classList.remove('on');if(had&&ed&&ed.pend)drawItems()};
 const go=h=>{location.hash=h};
 const partyLabel=c=>(c.company||c.name)+(c.company&&c.name?' ('+c.name+')':'');
 const rowsHtml=a=>a.map(d=>{const s=stOf(d);return `<div class="li" data-act="view" data-id="${d.id}"><div><b>${esc(d.no)}</b><div>${esc(d.cu.company||d.cu.name)}</div><small>${fd(d.date)}${d.type!=='INV'?' \u00B7 '+TYPES[d.type].n:''}${isOrd(d.type)?' \u00B7 '+pcs(d)+' pcs'+(d.due?' \u00B7 due '+fd(d.due):''):''}</small>${typeof TR!=='undefined'?TR.row(d):''}</div><div class="r"><b>\u20B9${n2(total(d))}</b><br>${isOrd(d.type)&&d.pri&&d.pri!=='N'?`<span class="badge pri${d.pri}">${PRI[d.pri]}</span> `:''}<span class="badge ${s}">${s}</span>${typeof TR!=='undefined'&&isOrd(d.type)?'<br>'+TR.callBtn(d):''}</div></div>`}).join('')||'<p class="mut">Nothing here yet</p>';
@@ -60,7 +60,7 @@ const editor=()=>{
   mid=`<div class="card"><div class="row"><h3>Items</h3><button class="b sm pri" data-act="itemNew">+ Add item</button></div><div id="its"></div><div id="tot" class="tot"></div></div>
   ${notesCard()}`;
  }
- app.innerHTML=`<h2>${isNew?'New':'Edit'} ${T.n}</h2>${head}${party}${mid}<div class="card"><div class="g"><label>Date<input type="date" data-f="date" value="${esc(ed.date)}"></label>${T.due?`<label>${T.due}<input type="date" data-f="due" value="${esc(ed.due)}"></label>`:''}</div></div><div class="bar"><button class="b pri" data-act="saveDoc">Save</button><button class="b" data-act="list" data-id="${t}">Cancel</button></div>`;
+ app.innerHTML=`<h2>${isNew?'New':'Edit'} ${T.n}</h2>${head}${party}${mid}<div class="card"><div class="g"><label>Date<input type="date" data-f="date" value="${esc(ed.date)}"></label>${T.due?`<label>${T.due}<input type="date" data-f="due" value="${esc(ed.due)}"></label>`:''}</div></div><div class="bar"><button class="b pri" data-act="saveDoc">Save</button><button class="b" data-act="edCancel">Cancel</button></div>`;
  showCu();drawItems();
 };
 const notesCard=()=>{const t=ed.type,T=TYPES[t];return `<div class="card"><div class="g">
