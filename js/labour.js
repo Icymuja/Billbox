@@ -211,13 +211,13 @@ R.assign=a=>{
 /* ---------- Work sheet: many orders on one page per labourer ---------- */
 const msrLine=l=>{
  const g=gOf(l),f0=g?g.fields.map(f=>f.l):mf(),m=l.m||{};
- return [...f0.filter(f=>m[f]),...Object.keys(m).filter(f=>!f0.includes(f)&&m[f])].map(f=>f+' '+m[f]+sfx(l,m[f])).join(' \u00B7 ');
+ return [...f0.filter(f=>m[f]),...Object.keys(m).filter(f=>!f0.includes(f)&&m[f])].map(f=>f+' '+m[f]+sfx(l,m[f])+lz(l,f)).join(' \u00B7 ');
 };
 const sheetGroups=(lab,role,withM)=>{
  const by={};
  db.asg.filter(a=>a.st==='A'&&activeOrd(a)&&(!lab||a.lab===lab)&&(!role||a.role===role)).forEach(a=>{
   const x=asgLine(a);if(!x)return;
-  (by[a.lab]=by[a.lab]||[]).push({no:x.d.no,due:x.d.due||'',g:(x.d.type==='UO'&&x.l.n?x.l.n+' - ':'')+x.l.i,sub:[fabInfo(x.l).replace(/<[^>]*>/g,''),x.l.sz?'Size '+x.l.sz:'',a.role].filter(Boolean).join(' \u00B7 '),m:withM?msrLine(x.l):'',q:a.pcs,note:a.note||''});
+  (by[a.lab]=by[a.lab]||[]).push({no:x.d.no,due:x.d.due||'',g:(x.d.type==='UO'&&x.l.n?x.l.n+' - ':'')+x.l.i,sub:[fabInfo(x.l).replace(/<[^>]*>/g,''),a.role].filter(Boolean).join(' \u00B7 '),m:withM?msrLine(x.l):'',q:a.pcs,note:a.note||''});
  });
  return Object.keys(by).map(k=>{
   const rows=by[k].sort((p,q)=>(p.due||'9').localeCompare(q.due||'9')||p.no.localeCompare(q.no));

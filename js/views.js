@@ -7,7 +7,7 @@ const modal=h=>{const m=$('#modal'),old=$('.mb',m),st=old?old.scrollTop:0;m.inne
 const closeM=()=>{const had=typeof LM!=='undefined'&&LM;if(typeof lmStash==='function')lmStash();$('#modal').classList.remove('on');if(had&&ed&&ed.pend)drawItems()};
 const go=h=>{location.hash=h};
 const partyLabel=c=>(c.company||c.name)+(c.company&&c.name?' ('+c.name+')':'');
-const rowsHtml=a=>a.map(d=>{const s=stOf(d);return `<div class="li" data-act="view" data-id="${d.id}"><div><b>${esc(d.no)}</b><div>${esc(d.cu.company||d.cu.name)}</div><small>${fd(d.date)}${d.type!=='INV'?' \u00B7 '+TYPES[d.type].n:''}${isOrd(d.type)?' \u00B7 '+pcs(d)+' pcs'+(d.due?' \u00B7 due '+fd(d.due):''):''}</small>${typeof TR!=='undefined'?TR.row(d):''}</div><div class="r"><b>\u20B9${n2(total(d))}</b><br>${isOrd(d.type)&&d.pri&&d.pri!=='N'?`<span class="badge pri${d.pri}">${PRI[d.pri]}</span> `:''}<span class="badge ${s}">${s}</span>${typeof TR!=='undefined'&&isOrd(d.type)?'<br>'+TR.callBtn(d):''}</div></div>`}).join('')||'<p class="mut">Nothing here yet</p>';
+const rowsHtml=a=>a.map(d=>{const s=stOf(d);return `<div class="li" data-act="view" data-id="${d.id}"><div><b>${esc(d.no)}</b><div>${esc(d.cu.company||d.cu.name)}</div>${d.type==='UO'?(()=>{const P=pplOf(d),n=P.slice(0,2).map(p=>esc(p.name)).join(', ');return n?`<small>\uD83D\uDC65 ${n}${P.length>2?' +'+(P.length-2)+' more':''}</small>`:''})():''}<small>${fd(d.date)}${d.type!=='INV'?' \u00B7 '+TYPES[d.type].n:''}${isOrd(d.type)?' \u00B7 '+pcs(d)+' pcs'+(d.due?' \u00B7 due '+fd(d.due):''):''}</small>${typeof TR!=='undefined'?TR.row(d):''}</div><div class="r"><b>\u20B9${n2(total(d))}</b><br>${isOrd(d.type)&&d.pri&&d.pri!=='N'?`<span class="badge pri${d.pri}">${PRI[d.pri]}</span> `:''}<span class="badge ${s}">${s}</span>${typeof TR!=='undefined'&&isOrd(d.type)?'<br>'+TR.callBtn(d):''}</div></div>`}).join('')||'<p class="mut">Nothing here yet</p>';
 const resize=(file,max,cb)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/im.width),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/png'))};im.src=r.result};r.readAsDataURL(file)};
 const fit=()=>{const p=$('.paper'),d=p&&$('.doc',p);if(!d)return;const s=Math.min(1,p.clientWidth/794);d.style.transformOrigin='0 0';d.style.transform=s<1?`scale(${s})`:'';p.style.height=(d.offsetHeight*s)+'px'};
 
@@ -145,8 +145,8 @@ const mKeys=l=>{const g=gOf(l),m=l.m||{},f0=g?g.fields.map(f=>f.l):[];return[...
 const msCard=(d,i,no)=>{
  const l=d.mlines[i],m=l.m||{},ks=mKeys(l),u=l.u==='cm'?' cm':'\u2033',as=(db.asg||[]).filter(x=>x.doc===d.id&&x.li===i);
  return `<div class="card"><div class="row" style="margin:0"><b>${no?no+'. ':''}${esc(d.type==='UO'||!l.n?l.i:l.n+' - '+l.i)}</b><span class="badge Open">\u00D7${l.q}</span></div>
- <small>${fabInfo(l)}${l.sz?' \u00B7 Size '+esc(l.sz):''}${l.tl?' \u00B7 Tailor: '+esc(tlName(l.tl)):''}</small>
- ${ks.length?`<div class="mvals">${ks.map(k=>`<div class="mv"><small>${esc(k)}</small><b>${esc(m[k])}</b></div>`).join('')}</div><small>in ${l.u==='cm'?'centimetres':'inches'}</small>`:'<div class="pdt" style="margin:8px 0">No measurements yet</div>'}
+ <small>${fabInfo(l)}${l.tl?' \u00B7 Tailor: '+esc(tlName(l.tl)):''}</small>
+ ${ks.length?`<div class="mvals">${ks.map(k=>`<div class="mv${l.lo&&l.lo[k]?' lo':''}"><small>${esc(k)}${l.lo&&l.lo[k]?' \u00B7 loose':''}</small><b>${esc(m[k])}</b></div>`).join('')}</div><small>in ${l.u==='cm'?'centimetres':'inches'}</small>`:'<div class="pdt" style="margin:8px 0">No measurements yet</div>'}
  ${l.t?`<small>\u270E ${esc(l.t)}</small>`:''}
  ${as.length&&typeof labName==='function'?`<small>${as.map(x=>esc(x.role)+': '+esc(labName(x.lab))).join(' \u00B7 ')}</small>`:''}</div>`;
 };
@@ -155,7 +155,7 @@ const slipText=(d,ix)=>{
  const L=[(d.biz||{}).name||db.biz.name||'','MEASUREMENT SLIP - '+d.no,[d.cu.company||d.cu.name,d.branch,d.cu.phone].filter(Boolean).join(' / '),'Date '+fd(d.date)+(d.due?' | Delivery '+fd(d.due):''),''];
  ix.forEach(i=>{const l=d.mlines[i],m=l.m||{};
   L.push((i+1)+'. '+(l.n?l.n+' - ':'')+l.i+' x'+l.q+(l.f?' ('+l.f+')':''));
-  L.push(mKeys(l).map(k=>k+' '+m[k]).join(', ')||'No measurements');
+  L.push(mKeys(l).map(k=>k+' '+m[k]+(l.lo&&l.lo[k]?' (loose)':'')).join(', ')||'No measurements');
   if(l.t)L.push('Note: '+l.t);L.push('')});
  return L.filter(x=>x!==undefined).join('\n').trim();
 };

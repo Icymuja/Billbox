@@ -43,6 +43,7 @@ const docHtml=d=>{
 
 /* ---------- Tailor / workshop slip (no prices) ---------- */
 const fabInfo=l=>l.fm==='S'?`Shop fabric: ${esc(l.f)}${l.fl?' ('+(+l.fl)+' m'+(l.q>1?' \u00D7 '+l.q:'')+')':''}`:l.fm==='G'?'Customer fabric'+(l.fd?': '+esc(l.fd):''):esc(l.f||'');
+const lz=(l,k)=>l.lo&&l.lo[k]?' (loose)':'';
 const sfx=(l,v)=>/^[\d.\/\s]+$/.test(v)?(l.u==='cm'?' cm':'\u2033'):'';
 const slipHtml=d=>{
  const k=bizOf(d),cu=d.cu||{},B=db.biz,ls=d.mlines||[],corp=d.type==='UO';
@@ -56,8 +57,8 @@ const slipHtml=d=>{
   const m=l.m||{},f0=fs(l),keys=[...f0.filter(f=>m[f]),...Object.keys(m).filter(f=>!f0.includes(f)&&m[f])];
   const title=corp||l.n?(l.n||'\u2014'):l.i;
   const n=l._n||i+1,code=corp?esc(d.no)+'-M'+String(n).padStart(2,'0')+' \u00B7 ':'',staff=[l.eid,l.dept,l.des].filter(Boolean).map(esc).join(' \u00B7 ');
-  const sub=code+(corp||l.n?esc(l.i)+' \u00B7 ':'')+fabInfo(l)+(l.sz?' \u00B7 Size '+esc(l.sz):'')+(l.tl?' \u00B7 Tailor: '+esc(tlName(l.tl)):'');
-  return `<div class="ms"><div class="mh"><b>${n}. ${esc(title)}</b><span>\u00D7${l.q}</span></div><div class="mg">${sub}</div>${staff?`<div class="mg">${staff}</div>`:''}<div class="mc">${keys.map(f=>`<div><small>${esc(f)}</small><b>${esc(m[f])}${sfx(l,m[f])}</b></div>`).join('')||'<em>No measurements yet</em>'}</div>${l.t?`<div class="mn">\u270E ${esc(l.t)}</div>`:''}</div>`;
+  const sub=code+(corp||l.n?esc(l.i)+' \u00B7 ':'')+fabInfo(l)+(l.tl?' \u00B7 Tailor: '+esc(tlName(l.tl)):'');
+  return `<div class="ms"><div class="mh"><b>${n}. ${esc(title)}</b><span>\u00D7${l.q}</span></div><div class="mg">${sub}</div>${staff?`<div class="mg">${staff}</div>`:''}<div class="mc">${keys.map(f=>`<div><small>${esc(f)}</small><b>${esc(m[f])}${sfx(l,m[f])}${l.lo&&l.lo[f]?' <i class="lz">loose</i>':''}</b></div>`).join('')||'<em>No measurements yet</em>'}</div>${l.t?`<div class="mn">\u270E ${esc(l.t)}</div>`:''}</div>`;
  };
  let rows='';for(let i=0;i<ls.length;i+=2)rows+=`<div class="msr pb">${blk(ls[i],i)}${ls[i+1]?blk(ls[i+1],i+1):'<div></div>'}</div>`;
  const nt=d.notes?`<div class="nt pb"><b>NOTES</b><br>${br(d.notes)}</div>`:'';

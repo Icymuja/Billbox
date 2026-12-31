@@ -166,7 +166,7 @@ R.dash=()=>{
 };
 
 /* ---------- Orders hub ---------- */
-const OH={st:'open',ty:'OD',q:'',so:'new',tab:'OD'};
+const OH={st:'open',ty:'OD',q:'',so:'new',tab:'OD',cx:{}};
 const ohOk=(d,st,ty,q)=>{
  if(!isOrd(d.type)||d.status==='Void')return false;
  if(ty&&d.type!==ty)return false;
@@ -184,7 +184,17 @@ const ohFill=()=>{
  const L=db.docs.filter(d=>ohOk(d,OH.st,OH.ty,OH.q.toLowerCase()));
  const so=OH.so;
  L.sort(so==='old'?(a,b)=>(a.seq||0)-(b.seq||0):so==='due'?(a,b)=>(a.due||'9').localeCompare(b.due||'9')||(b.seq||0)-(a.seq||0):(a,b)=>(b.seq||0)-(a.seq||0));
- $('#lst').innerHTML=L.length?rowsHtml(L):'<div class="empty"><span>\uD83E\uDDF5</span><b>No orders here</b><small>Change the filter or start a new order.</small></div>';
+ $('#lst').innerHTML=L.length?(OH.ty==='UO'?grpHtml(L):rowsHtml(L)):'<div class="empty"><span>\uD83E\uDDF5</span><b>No orders here</b><small>Change the filter or start a new order.</small></div>';
+};
+/* bulk orders: Client > Branch > orders (a client without branches lists its orders directly) */
+const grpHtml=L=>{
+ const C=new Map();
+ L.forEach(d=>{const k=String(d.cu.company||d.cu.name||'(no client)').trim(),c=C.get(k)||C.set(k,{n:k,none:[],br:new Map()}).get(k);
+  const b=String(d.branch||'').trim();if(b){(c.br.get(b)||c.br.set(b,[]).get(b)).push(d)}else c.none.push(d)});
+ const op=k=>OH.cx[k]?'':' open';
+ return [...C.values()].sort((a,b)=>a.n.localeCompare(b.n)).map(c=>{
+  const cnt=c.none.length+[...c.br.values()].reduce((s,x)=>s+x.length,0),ck='c:'+c.n;
+  return `<details class="grp" data-k="${esc(ck)}"${op(ck)}><summary><span>\uD83C\uDFE2 ${esc(c.n)}</span><em>${cnt} order${cnt===1?'':'s'}</em></summary><div class="gin">${c.none.length?rowsHtml(c.none):''}${[...c.br.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([b,x])=>{const bk=ck+'|'+b;return `<details class="grp" data-k="${esc(bk)}"${op(bk)}><summary><span>\uD83D\uDCCD ${esc(b)}</span><em>${x.length}</em></summary><div class="gin">${rowsHtml(x)}</div></details>`}).join('')}</div></details>`}).join('');
 };
 const flRow=(items,cur,act,cnt)=>`<div class="fl">${items.map(([k,t])=>`<button class="${k===cur?'on':''}" data-act="${act}" data-id="${k}">${t}${cnt?` <em>${cnt(k)}</em>`:''}</button>`).join('')}</div>`;
 R.orders=()=>{
@@ -203,6 +213,7 @@ R.orders=()=>{
  <div class="row" style="margin:0 0 8px"><input id="q" class="search" style="margin:0;flex:1" placeholder="Search order, name, phone or garment" value="${esc(OH.q)}"><select data-chg="ohSo" style="width:auto;margin-left:8px">${sel(OH.so,[['new','Newest first'],['old','Oldest first'],['due','Due date']])}</select></div>
  <div id="lst"></div>`;
  $('#q').oninput=e=>{OH.q=e.target.value;ohFill()};ohFill();
+ $('#lst').addEventListener('toggle',e=>{const k=e.target&&e.target.dataset&&e.target.dataset.k;if(k)OH.cx[k]=!e.target.open},true);
 };
 A.otTab=k=>{OH.tab=k;render()};
 A.ohSo=v=>{OH.so=v;ohFill()};
