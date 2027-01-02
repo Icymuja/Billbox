@@ -54,7 +54,7 @@ const mkClean=(s,mx)=>{
 const mkInput=t=>{
  clearTimeout(mkT);
  /* a value started with a space (or - / +) is a LOOSE measurement: it gets a line above it; anything else is Fit */
- const mx=t.dataset.u==='cm'?3:2,k=t.dataset.mk,raw=t.value,lead=/^[\s\-+]/.test(raw),body=raw.replace(/^[\s\-+]+/,''),L=LM.L;
+ const mx=t.dataset.u==='cm'?3:2,k=t.dataset.mk,raw=t.value,trail=/\d\s+$/.test(raw),lead=trail||/^[\s\-+]/.test(raw),body=raw.replace(/^[\s\-+]+/,''),L=LM.L;
  L.lo=L.lo||{};
  if(lead)L.lo[k]=1;else if(body.replace(/\D/g,'').length<=1)delete L.lo[k];
  const lo=!!L.lo[k],pre=lo?' ':'';
@@ -67,6 +67,7 @@ const mkInput=t=>{
  }
  const v=mkClean(body,mx);t.value=pre+v;
  L.m[k]=v;
+ if(trail&&v){mkGo(t,1);return}      /* space after a value: loose (line above) and on to the next box */
  if(new RegExp('^\\d{0,'+mx+'}\\.\\d{2}$').test(v))mkGo(t,1);
 };
 /* tapping a filled field selects it so the next digits replace it (select must be synchronous, or fast typing loses a digit) */

@@ -139,25 +139,26 @@ A.saveDoc=async()=>{
 
 /* ---------- Order view: measurement cards, people list (bulk), quick actions ---------- */
 let vp='';   /* '', 'bill' or 'slip' preview shown under an order */
-const pplOf=d=>{const m=new Map();(d.mlines||[]).forEach((l,i)=>{const k=String(l.n||'').trim().toLowerCase()||'#'+i;if(!m.has(k))m.set(k,{name:l.n||l.i,ix:[]});m.get(k).ix.push(i)});return[...m.values()]};
-const lnDone=l=>{const g=gOf(l),m=l.m||{};if(!Object.values(m).some(v=>String(v).trim()))return 0;return g?(g.fields.every(f=>!f.req||String(m[f.l]||'').trim())?1:0):1};
+const pplOf=d=>{const m=new Map();(d.mlines||[]).forEach((l,i)=>{const k=String(l.n||'').trim().toLowerCase()||'#'+i;if(!m.has(k))m.set(k,{name:l.std?l.i+' - Size '+l.sz:(l.n||l.i),ix:[]});m.get(k).ix.push(i)});return[...m.values()]};
+const lnDone=l=>{if(l.std)return 1;const g=gOf(l),m=l.m||{};if(!Object.values(m).some(v=>String(v).trim()))return 0;return g?(g.fields.every(f=>!f.req||String(m[f.l]||'').trim())?1:0):1};
 const mKeys=l=>{const g=gOf(l),m=l.m||{},f0=g?g.fields.map(f=>f.l):[];return[...f0.filter(k=>m[k]),...Object.keys(m).filter(k=>!f0.includes(k)&&m[k])]};
 const msCard=(d,i,no)=>{
  const l=d.mlines[i],m=l.m||{},ks=mKeys(l),u=l.u==='cm'?' cm':'\u2033',as=(db.asg||[]).filter(x=>x.doc===d.id&&x.li===i);
  return `<div class="card"><div class="row" style="margin:0"><b>${no?no+'. ':''}${esc(d.type==='UO'||!l.n?l.i:l.n+' - '+l.i)}</b><span class="badge Open">\u00D7${l.q}</span></div>
  <small>${fabInfo(l)}${l.tl?' \u00B7 Tailor: '+esc(tlName(l.tl)):''}</small>
- ${ks.length?`<div class="mvals">${ks.map(k=>`<div class="mv${l.lo&&l.lo[k]?' lo':''}"><small>${esc(k)}</small><b>${esc(m[k])}</b></div>`).join('')}</div><small>in ${l.u==='cm'?'centimetres':'inches'}</small>`:'<div class="pdt" style="margin:8px 0">No measurements yet</div>'}
+ ${l.std?`<div class="mvals"><div class="mv"><small>Size</small><b>${esc(l.sz)}</b></div></div>`:ks.length?`<div class="mvals">${ks.map(k=>`<div class="mv${l.lo&&l.lo[k]?' lo':''}"><small>${esc(k)}</small><b>${esc(m[k])}</b></div>`).join('')}</div><small>in ${l.u==='cm'?'centimetres':'inches'}</small>`:'<div class="pdt" style="margin:8px 0">No measurements yet</div>'}
  ${l.t?`<small>\u270E ${esc(l.t)}</small>`:''}
  ${as.length&&typeof labName==='function'?`<small>${as.map(x=>esc(x.role)+': '+esc(labName(x.lab))).join(' \u00B7 ')}</small>`:''}</div>`;
 };
 const actBar=(id,scope)=>`<div class="abar"><button class="b pri" data-act="vAsg" data-id="${id}">\uD83D\uDC77 Assign</button><button class="b" data-act="vCopy" data-id="${scope}">\uD83D\uDCCB Copy slip</button><button class="b pri2" data-act="vSlip" data-id="${scope}">\uD83D\uDCCF Share slip</button><button class="b" data-act="vMore" data-id="${id}">\u22EF More</button></div>`;
 const slipText=(d,ix)=>{
- const L=[(d.biz||{}).name||db.biz.name||'','MEASUREMENT SLIP - '+d.no,[d.cu.company||d.cu.name,d.branch,d.cu.phone].filter(Boolean).join(' / '),'Date '+fd(d.date)+(d.due?' | Delivery '+fd(d.due):''),''];
+ const L=['MEASUREMENT SLIP','Order '+d.no+' | Date '+fd(d.date),''];
  ix.forEach(i=>{const l=d.mlines[i],m=l.m||{};
-  L.push((i+1)+'. '+(l.n?l.n+' - ':'')+l.i+' x'+l.q+(l.f?' ('+l.f+')':''));
+  if(l.std){L.push(l.i+' - Size '+l.sz+' x'+l.q);L.push('');return}
+  L.push((i+1)+'. '+(l.n?l.n+' - ':'')+l.i+(l.q>1?' x'+l.q:'')+(fabInfo(l)?' ('+fabInfo(l).replace(/&amp;/g,'&')+')':''));
   L.push(mKeys(l).map(k=>k+' '+m[k]+(l.lo&&l.lo[k]?' (loose)':'')).join(', ')||'No measurements');
-  if(l.t)L.push('Note: '+l.t);L.push('')});
- return L.filter(x=>x!==undefined).join('\n').trim();
+  L.push('')});
+ return L.join('\n').trim();
 };
 const cpFb=t=>{const x=document.createElement('textarea');x.value=t;x.style.cssText='position:fixed;opacity:0';document.body.appendChild(x);x.select();try{document.execCommand('copy');toast('Slip copied')}catch(e){toast('Could not copy',1)}x.remove()};
 const copyTxt=t=>{try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t).then(()=>toast('Slip copied'),()=>cpFb(t))}catch(e){}cpFb(t)};

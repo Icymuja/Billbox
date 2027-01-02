@@ -85,7 +85,7 @@ const ordEditor=()=>{
   ${b?`<div class="w2">${b}</div>`:''}`;
  app.innerHTML=`<h2>${isNew?'New':'Edit'} ${T.n}</h2>
  <div class="card"><div class="row"><small>${T.n} no. \u00B7 ${isNew?'given when you save':esc(ed.no)}</small></div><div class="g">${cust}</div></div>
- <div class="card"><div class="row"><h3>${corp?'People & garments':'Garments & measurements'}</h3><button class="b sm pri" data-act="lineNew">${corp?'+ Add person':'+ Add garment'}</button></div>${corp&&typeof VO!=='undefined'&&VO.can()?'<div class="bar" style="margin:0 0 8px"><button class="b sm" data-act="voStart">\uD83C\uDFA4 Voice entry (testing)</button></div>':''}<div id="its"></div><div id="tot" class="tot"></div></div>
+ <div class="card"><div class="row"><h3>${corp?'People & garments':'Garments & measurements'}</h3><div class="bar" style="margin:0"><button class="b sm pri" data-act="lineNew">${corp?'+ Add person':'+ Add garment'}</button>${corp?'<button class="b sm" data-act="stdNew">+ Standard size</button>':''}</div></div>${corp&&typeof VO!=='undefined'&&VO.can()?'<div class="bar" style="margin:0 0 8px"><button class="b sm" data-act="voStart">\uD83C\uDFA4 Voice entry (testing)</button></div>':''}<div id="its"></div><div id="tot" class="tot"></div></div>
  ${notesCard()}
  ${!corp&&!ed.clientId?`<label class="chk"><input type="checkbox" data-f="keep"${ed.keep?' checked':''}> Save this customer for next time</label>`:''}
  <div class="card"><div class="g"><label>Order date<input type="date" data-f="date" value="${esc(ed.date)}"></label><label>Target delivery<input type="date" data-f="due" value="${esc(ed.due)}"></label>${paySum(ed)>0&&find(ed.id)?`<label class="w2">Received so far (\u20B9)<input value="${n2(paySum(ed))}" disabled><small>Add more from the order page: Receive money</small></label>`:`<label>Advance received (\u20B9)<input type="number" inputmode="decimal" data-f="adv" value="${ed.adv||''}"></label><label>Advance paid by<select data-f="advM">${sel(ed.advM||'Cash',MODES)}</select></label>`}</div></div>
@@ -100,12 +100,12 @@ const lineCards=()=>pendCard()+lineCards0();
 const lineCards0=()=>{
  const L=ed.mlines||[];
  if(ed.type!=='UO')return L.map((l,i)=>lineRow(l,i,false)).join('');
- const g=[],ix={};
- L.forEach((l,i)=>{const k=pKey(l.n);if(!(k in ix)){ix[k]=g.length;g.push({k,n:l.n||'(no name)',rows:[]})}g[ix[k]].rows.push(i)});
+ const g=[],ix={},sd=[];
+ L.forEach((l,i)=>{if(l.std){sd.push(i);return}const k=pKey(l.n);if(!(k in ix)){ix[k]=g.length;g.push({k,n:l.n||'(no name)',rows:[]})}g[ix[k]].rows.push(i)});
  return g.map((p,gi)=>{
   const pc=p.rows.reduce((s,i)=>s+(+L[i].q||0),0),amt=p.rows.reduce((s,i)=>s+L[i].q*L[i].r,0);
   return `<div class="card pg"><div class="row" style="margin:0"><b>${gi+1}. ${esc(p.n)}${(L[p.rows[0]]||{}).ph?' <small style="display:inline">\uD83D\uDCDE '+esc(L[p.rows[0]].ph)+'</small>':''}</b><small>${p.rows.length} garment${p.rows.length>1?'s':''} \u00B7 ${pc} pcs \u00B7 \u20B9${n2(amt)}</small></div>${p.rows.map(i=>lineRow(L[i],i,true)).join('')}<div class="bar" style="margin-top:6px"><button class="b sm" data-act="lineAddFor" data-id="${p.rows[0]}">+ Garment for ${esc(p.n)}</button></div></div>`;
- }).join('');
+ }).join('')+(sd.length?`<div class="card pg"><div class="row" style="margin:0"><b>Standard sizes</b><small>${sd.length} line${sd.length>1?'s':''} \u00B7 ${sd.reduce((n,i)=>n+(+L[i].q||0),0)} pcs</small></div>${sd.map(i=>lineRow(L[i],i,true)).join('')}</div>`:'');
 };
 A.lineAddFor=i=>{const l=ed.mlines[+i];if(l)lineModal(-1,{n:l.n,ph:l.ph},false)};
 
@@ -128,6 +128,7 @@ A.lineCancel=()=>{LM=null;if(ed)ed.pend=null;closeM();drawItems()};
 let LM=null; /* {i: index or -1, L: draft line, custom: free-text garment} */
 const newLine=pre=>Object.assign({n:'',gid:'',i:'',u:'in',q:1,fm:'N',fid:'',fl:0,fd:'',f:'',r:0,g:gDef(),m:{},lo:{},t:'',sz:'',ra:1,tl:'',eid:'',dept:'',des:'',ph:'',cut:0,sti:0},pre||{});
 const lineModal=(i,pre,custom)=>{
+ if(i>=0&&ed.mlines[i]&&ed.mlines[i].std)return stdModal(i);
  const L=i>=0?clone(ed.mlines[i]):newLine(pre);
  if(i>=0){if(!L.fm){L.fm='N';L.fd=L.fd||L.f||''}L.ra=0;L.m=L.m||{}}
  LM={i,L,pn:(pre&&pre.n)||(i>=0?L.n:''),custom:custom!==undefined?custom:(!!L.i&&!gOf(L))};
@@ -476,3 +477,33 @@ A.wsCut=v=>{
  const rows=[];p.forEach(({d,ix})=>ix.forEach(i=>rows.push({d,l:d.mlines[i]})));
  return bundlePdf([rows],cutHtml,'Cutting-Sheet-'+today()+'.pdf',v==='1');
 };
+
+/* ---------- Bulk order: standard-size line = garment type + size + total pieces (no measurements) ---------- */
+let STD=null;
+const stdRead=()=>{if(!STD)return;const z=$('#s_sz'),q=$('#s_q');if(z)STD.sz=z.value;if(q)STD.q=q.value};
+const stdModal=i=>{
+ if(i!==undefined&&i>=0){const l=ed.mlines[i];STD={i,gid:l.gid,sz:l.sz||'',q:l.q,r:l.r}}
+ else if(!STD||STD.i!==-1)STD={i:-1,gid:'',sz:'',q:''};
+ const g=db.garments.find(x=>x.id===STD.gid),sz=g&&g.sizes?Object.keys(g.sizes):[];
+ modal(`<h3>${STD.i>=0?'Edit':'Add'} standard size</h3>
+ <div class="chips">${gList().map(x=>`<button class="chip${x.id===STD.gid?' on':''}" data-act="stdGar" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>
+ ${sz.length?`<div class="chips"><small style="align-self:center">Size</small>${sz.map(s=>`<button class="chip${STD.sz===s?' on':''}" data-act="stdSz" data-id="${esc(s)}">${esc(s)}</button>`).join('')}</div>`:''}
+ <div class="g"><label>Size<input id="s_sz" value="${esc(STD.sz)}" placeholder="e.g. 40 or L" autocomplete="off"></label><label>Total pieces<input id="s_q" type="number" inputmode="numeric" value="${esc(STD.q)}" placeholder="0"></label></div>
+ <div class="bar" style="margin-top:12px"><button class="b pri" data-act="stdSave">Save</button>${STD.i<0?'<button class="b" data-act="stdNext">Save &amp; add another</button>':''}<button class="b" data-act="stdCancel">Cancel</button></div>`);
+};
+A.stdNew=()=>{STD=null;stdModal(-1)};
+A.stdGar=id=>{stdRead();STD.gid=id;const g=db.garments.find(x=>x.id===id);if(g&&g.sizes&&!g.sizes[STD.sz])STD.sz='';stdModal(STD.i)};
+A.stdSz=s=>{stdRead();STD.sz=s;stdModal(STD.i)};
+A.stdCancel=()=>{STD=null;closeM()};
+const stdCommit=()=>{
+ stdRead();const g=db.garments.find(x=>x.id===STD.gid),sz=String(STD.sz||'').trim(),q=+STD.q;
+ if(!g){toast('Choose a garment',1);return null}
+ if(!sz){toast('Enter the size',1);return null}
+ if(!(q>0)){toast('Enter total pieces',1);return null}
+ const old=STD.i>=0?ed.mlines[STD.i]:null;
+ const L=Object.assign(newLine({n:'',gid:g.id,i:g.name,u:g.unit,q,sz,std:1,f:'Size '+sz,r:old?old.r:+g.rate||0}),old?{dv:old.dv,tl:old.tl,g:old.g}:{});
+ if(old)ed.mlines[STD.i]=L;else ed.mlines.push(L);
+ return L;
+};
+A.stdSave=()=>{if(stdCommit()){STD=null;closeM();drawItems()}};
+A.stdNext=()=>{const L=stdCommit();if(!L)return;const g=L.gid;drawItems();STD={i:-1,gid:g,sz:'',q:''};stdModal(-1);toast('Added')};

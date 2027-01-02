@@ -46,23 +46,17 @@ const fabInfo=l=>l.fm==='S'?`Shop fabric: ${esc(l.f)}${l.fl?' ('+(+l.fl)+' m'+(l
 const lz=(l,k)=>l.lo&&l.lo[k]?' (loose)':'';
 const sfx=(l,v)=>/^[\d.\/\s]+$/.test(v)?(l.u==='cm'?' cm':'\u2033'):'';
 const slipHtml=d=>{
- const k=bizOf(d),cu=d.cu||{},B=db.biz,ls=d.mlines||[],corp=d.type==='UO';
+ const B=db.biz,ls=d.mlines||[],corp=d.type==='UO';
  const fs=l=>{const g=gOf(l);return g?g.fields.map(f=>f.l):mf()};
- const hd=`<div class="hd pb">${logoHd(B)}<div class="bz"><div class="bn">${esc(k.name)}</div>${ln(k.phone?'\u260E '+esc(k.phone):'')}</div><div class="ttl">MEASUREMENT SLIP</div></div>`;
- const info=`<div class="mt pb"><div class="bt"><b>${corp?'CLIENT':'CUSTOMER'}</b>${ln(esc(cu.company||cu.name))}${cu.company&&cu.name?ln(esc(cu.name)):''}${d.branch?ln('<b>Branch:</b> '+esc(d.branch)):''}${cu.phone?ln('\u260E '+esc(cu.phone)):''}</div><div class="mi">${row('Order#',esc(d.no))}${row('Order date:',fd(d.date))}${d.due?row('Delivery date:',fd(d.due)):''}${d.pri&&d.pri!=='N'?row('Priority:','<b class="vd">'+PRI[d.pri].toUpperCase()+'</b>'):''}${d.trial?row('Trial date:',fd(d.trial)):''}${d._tag?row('For:','<b>'+esc(d._tag)+'</b>'):''}${row('Pieces:',pcs(d))}${d.ref?row('Ref:',esc(d.ref)):''}</div></div>`;
- const sum=`<table class="dtb"><thead><tr><th>#</th><th>ITEM / FABRIC</th><th class="r">QTY</th></tr></thead><tbody>${(d.items||[]).map((r,i)=>`<tr class="pb"><td>${i+1}</td><td><b>${esc(r.n)}</b></td><td class="r">${r.q}</td></tr>`).join('')}</tbody></table>`;
- const ft={};ls.filter(l=>l.fm==='S'&&l.fid).forEach(l=>{ft[l.f]=(ft[l.f]||0)+(+l.fl||0)*l.q});
- const fab=Object.keys(ft).length?`<div class="nt pb"><b>FABRIC FROM SHOP</b><br>${Object.entries(ft).map(([n,m])=>esc(n)+' \u2013 <b>'+(+m.toFixed(2))+' m</b>').join('<br>')}</div>`:'';
+ const hd=`<div class="hd pb"><div class="bz"><div class="bn">MEASUREMENT SLIP</div></div><div class="mi">${row('Order#',esc(d.no))}${row('Order date:',fd(d.date))}</div></div>`;
  const blk=(l,i)=>{
+  if(l.std)return `<div class="ms"><div class="mh"><b>${esc(l.i)}</b><span>\u00D7${l.q}</span></div><div class="mg">Standard size: <b>${esc(l.sz)}</b></div></div>`;
   const m=l.m||{},f0=fs(l),keys=[...f0.filter(f=>m[f]),...Object.keys(m).filter(f=>!f0.includes(f)&&m[f])];
-  const title=corp||l.n?(l.n||'\u2014'):l.i;
-  const n=l._n||i+1,code=corp?esc(d.no)+'-M'+String(n).padStart(2,'0')+' \u00B7 ':'',staff=[l.eid,l.dept,l.des].filter(Boolean).map(esc).join(' \u00B7 ');
-  const sub=code+(corp||l.n?esc(l.i)+' \u00B7 ':'')+fabInfo(l)+(l.tl?' \u00B7 Tailor: '+esc(tlName(l.tl)):'');
-  return `<div class="ms"><div class="mh"><b>${n}. ${esc(title)}</b><span>\u00D7${l.q}</span></div><div class="mg">${sub}</div>${staff?`<div class="mg">${staff}</div>`:''}<div class="mc">${keys.map(f=>`<div><small>${esc(f)}</small><b${l.lo&&l.lo[f]?' class="ov"':''}>${esc(m[f])}${sfx(l,m[f])}</b></div>`).join('')||'<em>No measurements yet</em>'}</div>${l.t?`<div class="mn">\u270E ${esc(l.t)}</div>`:''}</div>`;
+  const title=corp&&l.n?l.n:l.i,n=l._n||i+1,fb=fabInfo(l);
+  return `<div class="ms"><div class="mh"><b>${n}. ${esc(title)}</b>${l.q>1?`<span>\u00D7${l.q}</span>`:''}</div><div class="mg">${corp&&l.n?esc(l.i)+(fb?' \u00B7 ':''):''}${fb}</div><div class="mc">${keys.map(f=>`<div><small>${esc(f)}</small><b${l.lo&&l.lo[f]?' class="ov"':''}>${esc(m[f])}${sfx(l,m[f])}</b></div>`).join('')||'<em>No measurements yet</em>'}</div></div>`;
  };
  let rows='';for(let i=0;i<ls.length;i+=2)rows+=`<div class="msr pb">${blk(ls[i],i)}${ls[i+1]?blk(ls[i+1],i+1):'<div></div>'}</div>`;
- const nt=d.notes?`<div class="nt pb"><b>NOTES</b><br>${br(d.notes)}</div>`:'';
- return `<div class="doc slip t${esc(db.biz.defTpl||'1')}" style="--ac:${esc(B.accent||'#4f46e5')}">${hd}${info}${sum}${fab}<h4 class="sh">Measurements</h4>${rows}${nt}</div>`;
+ return `<div class="doc slip t${esc(db.biz.defTpl||'1')}" style="--ac:${esc(B.accent||'#4f46e5')}">${hd}${rows}</div>`;
 };
 
 /* ---------- PDF engine: offline, A4, pages break between blocks (.pb), many documents per file ---------- */
