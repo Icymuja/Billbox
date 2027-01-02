@@ -146,7 +146,7 @@ const msCard=(d,i,no)=>{
  const l=d.mlines[i],m=l.m||{},ks=mKeys(l),u=l.u==='cm'?' cm':'\u2033',as=(db.asg||[]).filter(x=>x.doc===d.id&&x.li===i);
  return `<div class="card"><div class="row" style="margin:0"><b>${no?no+'. ':''}${esc(d.type==='UO'||!l.n?l.i:l.n+' - '+l.i)}</b><span class="badge Open">\u00D7${l.q}</span></div>
  <small>${fabInfo(l)}${l.tl?' \u00B7 Tailor: '+esc(tlName(l.tl)):''}</small>
- ${ks.length?`<div class="mvals">${ks.map(k=>`<div class="mv${l.lo&&l.lo[k]?' lo':''}"><small>${esc(k)}${l.lo&&l.lo[k]?' \u00B7 loose':''}</small><b>${esc(m[k])}</b></div>`).join('')}</div><small>in ${l.u==='cm'?'centimetres':'inches'}</small>`:'<div class="pdt" style="margin:8px 0">No measurements yet</div>'}
+ ${ks.length?`<div class="mvals">${ks.map(k=>`<div class="mv${l.lo&&l.lo[k]?' lo':''}"><small>${esc(k)}</small><b>${esc(m[k])}</b></div>`).join('')}</div><small>in ${l.u==='cm'?'centimetres':'inches'}</small>`:'<div class="pdt" style="margin:8px 0">No measurements yet</div>'}
  ${l.t?`<small>\u270E ${esc(l.t)}</small>`:''}
  ${as.length&&typeof labName==='function'?`<small>${as.map(x=>esc(x.role)+': '+esc(labName(x.lab))).join(' \u00B7 ')}</small>`:''}</div>`;
 };

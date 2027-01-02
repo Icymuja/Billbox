@@ -155,9 +155,9 @@ const lineDraw=()=>{
  ${L.fm==='S'?`<div class="g"><label class="w2">Shop fabric<select data-chg="lineFab"><option value="">Select fabric\u2026</option><option value="__new">+ Create new fabric\u2026</option>${fList().map(f=>`<option value="${f.id}"${f.id===L.fid?' selected':''}>${esc(f.name)}${f.color?' - '+esc(f.color):''} (${+(+f.stock||0).toFixed(2)} m)</option>`).join('')}</select></label><label>Length per piece (m)<input data-lm="fl" type="number" inputmode="decimal" value="${L.fl||''}"></label>${fab?`<small style="align-self:end;${need>(+fab.stock||0)?'color:#b91c1c':''}">\u20B9${n2(fab.price)}/m \u00B7 ${+(+fab.stock||0).toFixed(2)} m in stock${need?' \u00B7 needs '+(+need.toFixed(2))+' m':''}</small>`:''}</div>${db.fabrics.length?'':'<small>No fabrics in stock yet \u2013 add them under Fabrics.</small>'}`
   :`<label>Fabric description / colour (optional)<input data-lm="fd" value="${esc(L.fd)}" placeholder="e.g. Navy blue linen"></label>`}
  <h3 style="margin:12px 0 6px">Measurements <span class="mut" style="text-transform:none">(${g?g.unit:'in'})</span></h3>
- <div class="chips"><small style="align-self:center">Each value is <b>Fit</b> unless you tap it. All:</small><button class="chip" data-act="mkAllFit" data-id="0">Fit</button><button class="chip" data-act="mkAllFit" data-id="1">Loose</button></div>
+ <small class="mut">Fit by default. For a <b>loose</b> value, press <b>space</b> before typing it - it gets a line above.</small>
  ${g&&Object.keys(g.sizes||{}).length?`<div class="chips"><small style="align-self:center">Default sizes (fills the boxes - you can edit them)</small>${Object.keys(g.sizes).map(s=>`<button class="chip" data-act="linePreset" data-id="${esc(s)}">${esc(s)}</button>`).join('')}</div>`:''}
- <div class="g mg3">${flds.map(f=>`<label>${esc(f.l)}${f.req?' *':''}<input data-mk="${esc(f.l)}" data-u="${g?g.unit:(L.u||'in')}" inputmode="decimal" enterkeyhint="next" placeholder="##.##" value="${esc(mkClean(String((L.m||{})[f.l]||''),(g?g.unit:(L.u||'in'))==='cm'?3:2))}" autocomplete="off"><button type="button" class="fz${(L.lo||{})[f.l]?' on':''}" data-act="mkFit" data-id="${esc(f.l)}">${(L.lo||{})[f.l]?'Loose':'Fit'}</button></label>`).join('')}</div>
+ <div class="g mg3">${flds.map(f=>`<label>${esc(f.l)}${f.req?' *':''}<input class="${(L.lo||{})[f.l]&&String((L.m||{})[f.l]||'').trim()?'lo':''}" data-mk="${esc(f.l)}" data-u="${g?g.unit:(L.u||'in')}" inputmode="decimal" enterkeyhint="next" placeholder="##.##" value="${esc(mkClean(String((L.m||{})[f.l]||''),(g?g.unit:(L.u||'in'))==='cm'?3:2))}" autocomplete="off"></label>`).join('')}</div>
  <label style="margin-top:10px">Special notes / styling (optional)<input data-lm="t" value="${esc(L.t)}" placeholder="Double cuff, pencil bottom\u2026"></label>
  ${db.tailors.length?`<label style="margin-top:10px">Assign to tailor<select data-lm="tl"><option value="">\u2014 Unassigned \u2014</option>${db.tailors.map(x=>`<option value="${x.id}"${x.id===L.tl?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}
  <div class="g" style="margin-top:10px"><label>Price per piece (\u20B9)<input id="l_r" data-lm="r" type="number" inputmode="decimal" value="${L.r||''}"></label>${gst?`<label>GST %<select data-lm="g">${sel(L.g,GR)}</select></label>`:''}</div>
@@ -209,16 +209,6 @@ A.linePreset=s=>{
  const cm=g.unit==='cm';   /* default values REPLACE what was there (never mixed) and are fully editable; the size name is not stored */
  L.m=Object.fromEntries(Object.entries(g.sizes[s]).map(([k,v])=>[k,mkClean(String(v),cm?3:2)]).filter(x=>x[1]));
  L.lo={};L.sz='';lineDraw();
-};
-A.mkFit=f=>{
- const L=LM.L;L.lo=L.lo||{};if(L.lo[f])delete L.lo[f];else L.lo[f]=1;
- const b=[...document.querySelectorAll('#modal button[data-act="mkFit"]')].find(x=>x.dataset.id===f);
- if(b){b.classList.toggle('on',!!L.lo[f]);b.textContent=L.lo[f]?'Loose':'Fit'}
-};
-A.mkAllFit=v=>{
- const L=LM.L;L.lo={};
- if(v==='1')document.querySelectorAll('#modal input[data-mk]').forEach(i=>{L.lo[i.dataset.mk]=1});
- document.querySelectorAll('#modal button[data-act="mkFit"]').forEach(b=>{const on=!!L.lo[b.dataset.id];b.classList.toggle('on',on);b.textContent=on?'Loose':'Fit'});
 };
 A.qtyDec=()=>{const L=LM.L;L.q=Math.max(1,(+L.q||1)-1);$('#l_q').value=L.q};
 A.qtyInc=()=>{const L=LM.L;L.q=(+L.q||0)+1;$('#l_q').value=L.q};

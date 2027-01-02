@@ -53,15 +53,20 @@ const mkClean=(s,mx)=>{
 };
 const mkInput=t=>{
  clearTimeout(mkT);
- const mx=t.dataset.u==='cm'?3:2,raw=t.value;
- if(new RegExp('^\\d{'+(mx+1)+'}$').test(raw)){          /* extra digit goes to the next field */
-  const sp=raw.slice(mx);t.value=raw.slice(0,mx);LM.L.m[t.dataset.mk]=t.value;
+ /* a value started with a space (or - / +) is a LOOSE measurement: it gets a line above it; anything else is Fit */
+ const mx=t.dataset.u==='cm'?3:2,k=t.dataset.mk,raw=t.value,lead=/^[\s\-+]/.test(raw),body=raw.replace(/^[\s\-+]+/,''),L=LM.L;
+ L.lo=L.lo||{};
+ if(lead)L.lo[k]=1;else if(body.replace(/\D/g,'').length<=1)delete L.lo[k];
+ const lo=!!L.lo[k],pre=lo?' ':'';
+ t.classList.toggle('lo',lo);
+ if(new RegExp('^\\d{'+(mx+1)+'}$').test(body)){          /* extra digit goes to the next field */
+  const sp=body.slice(mx);t.value=pre+body.slice(0,mx);L.m[k]=body.slice(0,mx);
   const a=mkAll(),n=a[a.indexOf(t)+1];
-  if(n){n.focus();n.value=sp;LM.L.m[n.dataset.mk]=sp;try{n.setSelectionRange(sp.length,sp.length)}catch(e){}}else mkGo(t,1);
+  if(n){n.focus();n.value=sp;L.m[n.dataset.mk]=sp;n.classList.remove('lo');delete L.lo[n.dataset.mk];try{n.setSelectionRange(sp.length,sp.length)}catch(e){}}else mkGo(t,1);
   return;
  }
- const v=t.value=mkClean(raw,mx);
- LM.L.m[t.dataset.mk]=v;
+ const v=mkClean(body,mx);t.value=pre+v;
+ L.m[k]=v;
  if(new RegExp('^\\d{0,'+mx+'}\\.\\d{2}$').test(v))mkGo(t,1);
 };
 /* tapping a filled field selects it so the next digits replace it (select must be synchronous, or fast typing loses a digit) */
@@ -130,6 +135,7 @@ BK.back=()=>{
   if(BK.stack.length>1){BK.stack.pop();BK.to(BK.stack[BK.stack.length-1]);return}
   if(routeOf()!=='dash'){BK.stack=['#/dash'];BK.to('#/dash');return}
  }else{
+  if(curH()==='#/orders'&&OH.tab==='UO'&&(OH.cl!==null)){A.ohUp();return}
   const par=parentOf(curH());     /* fixed screen order: detail -> list -> Home -> exit (not the history) */
   if(par){BK.stack=[par];BK.to(par);return}
  }
